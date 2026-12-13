@@ -1,0 +1,247 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+
+
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * MOGSOSA Connect design tokens
+ * ---------------------------------------------------------------------------
+ * Palette drawn from the association crest (crimson, yellow, black) and
+ * deliberately softened for an institutional look: deep heritage red for
+ * actions and emphasis, warm gold for decoration only, ivory surfaces and warm
+ * dark text. See docs/DESIGN_SYSTEM.md for usage rules and contrast notes.
+ *
+ * Rule: gold (400–500) is decorative and must not carry text on light
+ * backgrounds; use gold-700/800 for gold-coloured text.
+ */
+
+ html {
+  @apply font-sans antialiased;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  @apply font-heading tracking-tight text-balance;
+}
+
+@theme {
+  --color-heritage-50: #fbf3f3;
+  --color-heritage-100: #f5e0e0;
+  --color-heritage-200: #ebbdbd;
+  --color-heritage-300: #d98c8c;
+  --color-heritage-500: #b3262a;
+  --color-heritage-600: #9b1c1c;
+  --color-heritage-700: #8e1b1b;
+  --color-heritage-800: #7a1515;
+  --color-heritage-900: #5c1010;
+  --color-heritage-950: #3a0c0c;
+
+  --color-gold-50: #fcf8ea;
+  --color-gold-100: #f6ebc4;
+  --color-gold-200: #edd98e;
+  --color-gold-300: #e3c65c;
+  --color-gold-400: #d9b740;
+  --color-gold-500: #c9a227;
+  --color-gold-600: #a8841a;
+  --color-gold-700: #7a5e0e;
+  --color-gold-800: #5a450a;
+
+  /* The bright yellow of the crest, sampled from the master file. Text on wine or dark backgrounds only. */
+  --color-crest-yellow: #f9e400;
+
+  --color-ivory-50: #fdfbf7;
+  --color-ivory-100: #fbf8f1;
+  --color-ivory-200: #f3eee2;
+  --color-ivory-300: #e6dfd0;
+
+  --color-ink: #1f1a17;
+  --color-ink-muted: #5e5650;
+
+  --color-success: #1e6b3a;
+  --color-success-soft: #e7f3ea;
+  --color-warning: #7a4e00;
+  --color-warning-soft: #fdf3dc;
+  --color-info: #1f4e79;
+  --color-info-soft: #e6eff8;
+
+  /* Motion: one easing for everything that rises or rolls into place (see DESIGN_SYSTEM.md, "Motion"). */
+  --ease-rise: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --animate-roll-in: roll-in 0.38s var(--ease-rise) both;
+
+  @keyframes roll-in {
+    from {
+      transform: translate3d(0, 70%, 0);
+      opacity: 0;
+    }
+    to {
+      transform: none;
+      opacity: 1;
+    }
+  }
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+--font-sans: var(--font-body);
+--font-heading: var(--font-display);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+/* Semantic tokens consumed by shadcn/ui components. Light theme only for now. */
+:root {
+  --font-body: "Source Sans 3 Variable";
+--font-display: "Source Serif 4 Variable";
+  --background: var(--color-ivory-100);
+  --foreground: var(--color-ink);
+  --card: #ffffff;
+  --card-foreground: var(--color-ink);
+  --popover: #ffffff;
+  --popover-foreground: var(--color-ink);
+  --primary: var(--color-heritage-800);
+  --primary-foreground: #ffffff;
+  --secondary: var(--color-ivory-200);
+  --secondary-foreground: var(--color-heritage-950);
+  --muted: var(--color-ivory-200);
+  --muted-foreground: var(--color-ink-muted);
+  --accent: var(--color-gold-100);
+  --accent-foreground: var(--color-gold-800);
+  --destructive: #b42318;
+  --border: var(--color-ivory-300);
+  --input: #cfc5b2;
+  --ring: var(--color-heritage-700);
+  --chart-1: var(--color-heritage-700);
+  --chart-2: var(--color-gold-500);
+  --chart-3: var(--color-ink-muted);
+  --chart-4: var(--color-heritage-300);
+  --chart-5: var(--color-gold-200);
+  --radius: 0.625rem;
+  --sidebar: #ffffff;
+  --sidebar-foreground: var(--color-ink);
+  --sidebar-primary: var(--color-heritage-800);
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: var(--color-heritage-50);
+  --sidebar-accent-foreground: var(--color-heritage-900);
+  --sidebar-border: var(--color-ivory-300);
+  --sidebar-ring: var(--color-heritage-700);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/60;
+  }
+  html {
+    /* 17px base: easier reading for older alumni; every rem-based size scales with it. */
+    font-size: 106.25%;
+    @apply font-sans antialiased;
+    -webkit-text-size-adjust: 100%;
+    scroll-padding-top: 5rem;
+  }
+  body {
+    @apply bg-background leading-relaxed text-foreground;
+  }
+  h1,
+  h2,
+  h3,
+  h4 {
+    @apply font-heading tracking-tight text-balance ;
+  }
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+  /* Clear, consistent keyboard focus everywhere. */
+  :focus-visible {
+    outline: 3px solid var(--color-heritage-700);
+    outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+/*
+ * Scroll reveal (useReveal / RevealSection). The server HTML is always visible: only a section that starts fully
+ * below the screen is marked "hidden" by script, and it rises into place as it scrolls in. Lists marked
+ * data-stagger follow one after another. Never applied under reduced motion, and never when printing.
+ * Movement only, no fade: text is never shown at reduced contrast, even mid-transition (an accessibility scan
+ * scrolls sections into view and would read half-faded text).
+ */
+@layer components {
+  [data-reveal] > *,
+  [data-reveal] [data-stagger] > * {
+    transition: translate 0.8s var(--ease-rise);
+  }
+  [data-reveal="hidden"] > * {
+    translate: 0 2.5rem;
+  }
+  [data-reveal="hidden"] [data-stagger] > * {
+    translate: 0 1.5rem;
+  }
+  [data-reveal] [data-stagger] > :nth-child(2) {
+    transition-delay: 70ms;
+  }
+  [data-reveal] [data-stagger] > :nth-child(3) {
+    transition-delay: 140ms;
+  }
+  [data-reveal] [data-stagger] > :nth-child(4) {
+    transition-delay: 210ms;
+  }
+  [data-reveal] [data-stagger] > :nth-child(5) {
+    transition-delay: 280ms;
+  }
+  [data-reveal] [data-stagger] > :nth-child(n + 6) {
+    transition-delay: 350ms;
+  }
+  @media print {
+    [data-reveal="hidden"] > *,
+    [data-reveal="hidden"] [data-stagger] > * {
+      translate: none;
+    }
+  }
+}
