@@ -23,7 +23,7 @@ function PublicRoutes() {
         <Routes>
             <Route index element={<Home />} />
 
-            <Route path="*" element={<NotFoundPage />} />
+            
             {/* Future public pages */}
             <Route path="about" element={<About />} />
             <Route path="history" element={<History />} />
@@ -52,6 +52,8 @@ function PublicRoutes() {
              {/* <Route path="announcements" element={<Announcements />} /> */}
               {/* <Route path="announcements" element={<Announcements />} /> */}
                {/* <Route path="announcements" element={<Announcements />} /> */}
+
+               <Route path="*" element={<NotFoundPage />} />
         </Routes>
     );
 }
