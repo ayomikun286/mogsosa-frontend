@@ -1,0 +1,44 @@
+/
+├── PublicRoutes
+│
+├── /register
+├── /login
+├── /pending-verification
+├── /verify-email
+│
+├── /dashboard-gateway
+│   └── DashboardGateway
+│
+├── /portal-gateway
+│   └── PortalGateway
+│
+├── /member
+│   └── MembersDashboard
+│
+└── /admin
+    └── AdminDashboard
+
+
+
+
+
+    AuthContext
+    |
+    |-- /api/auth/me
+    |
+    |-- user
+    |-- accountStatus
+    |-- accessType
+            |
+            v
+     DashboardGateway
+            |
+            |-- pending_email_verification
+            |-- pending_approval
+            |-- more_information_requested
+            |-- rejected
+            |
+            |-- active
+                    |
+                    v
+              PortalGateway

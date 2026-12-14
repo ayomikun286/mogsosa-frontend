@@ -8,6 +8,11 @@ import PublicRoutes from "./routes/PublicRoutes.jsx";
 import BackToTop from "./components/public/layout/BackToTop.jsx";
 import Register from "./page/auth/Register.jsx";
 import Login from "./page/auth/Login.jsx";
+import PendingVerification from "./page/auth/PendingVerification.jsx";
+import VerifyEmail from "./page/auth/VerifyEmail.jsx";
+import DashboardGateway from "./routes/DashboardGateway.jsx";
+import PortalGateway from "./routes/PortalGateway.jsx";
+import VerifyEmailLink from "./page/auth/VerifyEmailLink.jsx"
 // Public components
 // import BackToTop from "./components/public/BackToTop.jsx";
 // import FloatingDonationButton from "./components/public/FloatingDonationButton.jsx";
@@ -37,16 +42,28 @@ function App() {
                 AUTHENTICATION
             ======================================== */}
 
-            <Route path="register" element={<Register />} />
+            <Route path="/register" element={<Register />} />
+            <Route path="/login" element={<Login />} />
+            <Route path="/pending-verification" element={<PendingVerification />} />
+            <Route path="/verify-email" element={<VerifyEmail />} />
+            <Route path="/verify-email-link" element={<VerifyEmailLink />} />
 
-            <Route path="login" element={<Login />} />
+
+            <Route
+                path="/dashboard-gateway"
+                element={<DashboardGateway />}
+            />
+
+
+            <Route
+                path="/portal-gateway"
+                element={<PortalGateway />}
+            />
 
 
             {/* <Route path="register" element={<Register />} /> */}
             {/* <Route path="register" element={<Register />} />  */}
-             {/* <Route path="register" element={<Register />} /> */}
-            {/* <Route path="register" element={<Register />} />  */}
-             {/* <Route path="register" element={<Register />} /> */}
+            {/* <Route path="register" element={<Register />} /> */}
             {/* <Route path="register" element={<Register />} />  */}
 
 

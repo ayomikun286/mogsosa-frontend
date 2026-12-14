@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import {
   ArrowLeft,
   ArrowRight,
@@ -70,10 +70,16 @@ function Register({
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
 
+  const formStartedAt = useRef(Date.now());
+  const [website, setWebsite] = useState("");
   // Searchable Graduating Set Dropdown State
   const [yearSearch, setYearSearch] = useState("");
   const [yearDropdownOpen, setYearDropdownOpen] = useState(false);
   const yearDropdownRef = useRef(null);
+
+  const navigate = useNavigate();
+
+
 
   const [formData, setFormData] = useState({
     firstName: "",
@@ -124,6 +130,20 @@ function Register({
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
+  useEffect(() => {
+    if (currentStep !== 5) return;
+
+    const timer = setTimeout(() => {
+      navigate("/pending-verification", {
+        replace: true,
+        state: { email: formData.email.trim().toLowerCase() },
+      });
+    }, 3000);
+
+    return () => clearTimeout(timer);
+  }, [currentStep, navigate, formData.email]);
+
+
   const filteredGraduationYears = yearSets.filter((yearSet) => {
     const query = yearSearch.trim().toLowerCase();
     if (!query) return true;
@@ -172,6 +192,21 @@ function Register({
     if (step === 2) {
       if (!formData.yearSetId) {
         nextErrors.yearSetId = "Please select your graduating set year.";
+      }
+
+      if (formData.startYear && formData.yearSetId) {
+        const graduationYear = Number(
+          yearSets.find(
+            (yearSet) => yearSet._id === formData.yearSetId
+          )?.graduationYear
+        );
+
+        const startYear = Number(formData.startYear);
+
+        if (startYear > graduationYear) {
+          nextErrors.startYear =
+            "Your starting year cannot be later than your graduating year.";
+        }
       }
     }
 
@@ -231,7 +266,9 @@ function Register({
         lastName: formData.lastName.trim(),
         otherNames: formData.otherNames.trim() || undefined,
         yearSetId: formData.yearSetId,
-        startYear: formData.startYear ? Number(formData.startYear) : undefined,
+        startYear: formData.startYear
+          ? Number(formData.startYear)
+          : undefined,
         recognitionNote: formData.recognitionNote.trim() || undefined,
         email: formData.email.trim().toLowerCase(),
         phone: formData.phone.trim(),
@@ -239,7 +276,12 @@ function Register({
         stateOrRegion: formData.stateOrRegion.trim() || undefined,
         preferredContact: formData.preferredContact || undefined,
         password: formData.password,
+        confirmPassword: formData.confirmPassword,
         privacyAccepted: formData.privacyAccepted,
+
+        // Bot protection
+        website,
+        formStartedAt: formStartedAt.current,
       };
 
       try {
@@ -256,8 +298,8 @@ function Register({
       } catch (error) {
         setSubmitError(
           error?.response?.data?.message ||
-            error?.message ||
-            "Could not submit your application. Please try again."
+          error?.message ||
+          "Could not submit your application. Please try again."
         );
       } finally {
         setSubmitting(false);
@@ -285,7 +327,7 @@ function Register({
   return (
     <div className="min-h-screen grid grid-cols-1 lg:grid-cols-12 bg-ivory-50">
       {/* Left Brand & Value Proposition Panel */}
-      <aside className="hidden relative lg:col-span-5 xl:col-span-5 bg-heritage-950 text-white overflow-hidden lg:sticky lg:top-0 lg:h-screen lg:flex flex-col justify-between p-8 sm:p-10 lg:p-11">
+      <aside className="hidden relative lg:col-span-6 xl:col-span-5 bg-heritage-950 text-white overflow-hidden lg:sticky lg:top-0 lg:h-screen lg:flex flex-col justify-between p-8 sm:p-10 lg:p-11">
         {backgroundImage && (
           <div
             aria-hidden="true"
@@ -349,7 +391,7 @@ function Register({
       {/* Right Multi-Step Registration Area */}
       <div className="lg:col-span-7 xl:col-span-7 flex flex-col">
         {/* Top Utility Bar */}
-        <div className="flex items-center justify-end px-6 sm:px-10 py-4 border-b border-ivory-200/80 bg-ivory-50">
+        <div className="flex items-center justify-end px-6 sm:px-15 py-4 border-b border-ivory-200/80 bg-ivory-50">
           <Link
             to="/"
             className="inline-flex items-center gap-2 text-xs sm:text-sm font-semibold text-heritage-950 transition-colors hover:text-heritage-800"
@@ -404,20 +446,18 @@ function Register({
                   return (
                     <div
                       key={step.number}
-                      className={`relative flex flex-col items-center gap-1.5 py-4 px-2 text-center ${
-                        isActive
-                          ? "after:absolute after:inset-x-3 after:bottom-0 after:h-0.5 after:bg-heritage-800"
-                          : ""
-                      }`}
+                      className={`relative flex flex-col items-center gap-1.5 py-4 px-2 text-center ${isActive
+                        ? "after:absolute after:inset-x-3 after:bottom-0 after:h-0.5 after:bg-heritage-800"
+                        : ""
+                        }`}
                     >
                       <span
-                        className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-semibold transition-colors ${
-                          isCompleted
-                            ? "bg-heritage-800 text-white"
-                            : isActive
+                        className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-semibold transition-colors ${isCompleted
+                          ? "bg-heritage-800 text-white"
+                          : isActive
                             ? "border-2 border-heritage-800 bg-white text-heritage-800"
                             : "border border-ivory-300 bg-white text-ink-muted"
-                        }`}
+                          }`}
                       >
                         {isCompleted ? (
                           <Check size={14} strokeWidth={2.5} />
@@ -426,11 +466,10 @@ function Register({
                         )}
                       </span>
                       <span
-                        className={`text-xs font-semibold ${
-                          isActive || isCompleted
-                            ? "text-heritage-950"
-                            : "text-ink-muted"
-                        }`}
+                        className={`text-xs font-semibold ${isActive || isCompleted
+                          ? "text-heritage-950"
+                          : "text-ink-muted"
+                          }`}
                       >
                         {step.label}
                       </span>
@@ -481,6 +520,17 @@ function Register({
                           </p>
                         )}
                       </div>
+
+                      <input
+                        type="text"
+                        name="website"
+                        value={website}
+                        onChange={(e) => setWebsite(e.target.value)}
+                        autoComplete="off"
+                        tabIndex={-1}
+                        aria-hidden="true"
+                        className="absolute -left-[9999px] h-px w-px opacity-0 pointer-events-none"
+                      />
 
                       <div className="space-y-2">
                         <label
@@ -573,8 +623,8 @@ function Register({
                             yearDropdownOpen
                               ? yearSearch
                               : selectedYearSet
-                              ? getYearSetLabel(selectedYearSet)
-                              : yearSearch
+                                ? getYearSetLabel(selectedYearSet)
+                                : yearSearch
                           }
                           onFocus={() => {
                             setYearDropdownOpen(true);
@@ -619,11 +669,10 @@ function Register({
                                         setYearSearch("");
                                         setYearDropdownOpen(false);
                                       }}
-                                      className={`flex w-full items-center justify-between px-4 py-2 text-left text-sm transition-colors cursor-pointer ${
-                                        isSelected
-                                          ? "bg-[#fbf1f0] font-semibold text-heritage-800"
-                                          : "text-heritage-950 hover:bg-ivory-100"
-                                      }`}
+                                      className={`flex w-full items-center justify-between px-4 py-2 text-left text-sm transition-colors cursor-pointer ${isSelected
+                                        ? "bg-[#fbf1f0] font-semibold text-heritage-800"
+                                        : "text-heritage-950 hover:bg-ivory-100"
+                                        }`}
                                     >
                                       <span>{getYearSetLabel(yearSet)}</span>
                                       {isSelected && (
@@ -675,6 +724,8 @@ function Register({
                         </span>
                       </label>
 
+
+
                       <div className="relative">
                         <select
                           id="reg-start-year"
@@ -697,6 +748,11 @@ function Register({
                           className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-ink-muted"
                         />
                       </div>
+                      {errors.startYear && (
+                        <p className="text-xs font-medium text-red-700">
+                          {errors.startYear}
+                        </p>
+                      )}
                     </div>
 
                     {/* Recognition Note (Optional, up to 300 chars) */}
@@ -878,11 +934,10 @@ function Register({
                           return (
                             <label
                               key={method.id}
-                              className={`flex items-center gap-3 rounded-xl border px-4 py-3 text-sm font-semibold transition-colors cursor-pointer ${
-                                isSelected
-                                  ? "border-heritage-800 bg-[#fbf1f0]/60 text-heritage-950"
-                                  : "border-ivory-300 bg-white text-heritage-950 hover:bg-ivory-50"
-                              }`}
+                              className={`flex items-center gap-3 rounded-xl border px-4 py-3 text-sm font-semibold transition-colors cursor-pointer ${isSelected
+                                ? "border-heritage-800 bg-[#fbf1f0]/60 text-heritage-950"
+                                : "border-ivory-300 bg-white text-heritage-950 hover:bg-ivory-50"
+                                }`}
                             >
                               <input
                                 type="radio"
@@ -1205,33 +1260,41 @@ function Register({
                   </>
                 )}
 
+
                 {/* ====================== STEP 5: Done ====================== */}
                 {currentStep === 5 && (
-                  <div className="py-6 text-center space-y-4">
+                  <div className="py-6 text-center space-y-5">
                     <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
                       <CheckCircle2 size={28} strokeWidth={2} />
                     </div>
 
                     <div className="space-y-1.5">
                       <p className="text-xs font-semibold uppercase tracking-[0.12em] text-heritage-800">
-                        Step 5 of 5 · Application Submitted
+                        Step 5 of 5 · Registration Successful
                       </p>
+
                       <h2 className="font-heading text-2xl font-semibold text-heritage-950">
-                        Application received
+                        Registration received!
                       </h2>
+
                       <p className="mx-auto max-w-md text-sm leading-relaxed text-ink-muted">
-                        Thank you, {formData.firstName}. Your application has
-                        been routed to the{" "}
-                        <span className="font-semibold text-heritage-950">
-                          {selectedYearSet
-                            ? getYearSetLabel(selectedYearSet)
-                            : "selected graduating set"}
-                        </span>{" "}
-                        verifier for confirmation.
+                        Thank you, {formData.firstName}. Your registration has been
+                        submitted successfully. Please check your email for the
+                        verification link.
                       </p>
                     </div>
 
-                    <div className="pt-2">
+                    <div className="mx-auto max-w-sm rounded-xl border border-heritage-100 bg-heritage-50/60 px-4 py-4">
+                      <div className="flex items-center justify-center gap-2 text-sm font-medium text-heritage-900">
+                        <Loader2 size={16} className="animate-spin" />
+                        Taking you to email verification...
+                      </div>
+                      <p className="mt-1 text-xs text-ink-muted">
+                        Please wait a moment.
+                      </p>
+                    </div>
+
+                    <div className="pt-1">
                       <Link
                         to="/"
                         className="inline-flex items-center justify-center rounded-xl bg-heritage-800 px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-heritage-900"
@@ -1242,12 +1305,12 @@ function Register({
                   </div>
                 )}
 
+
                 {/* Footer Navigation Buttons (Steps 1–4) */}
                 {currentStep < 5 && (
                   <div
-                    className={`border-t border-ivory-200/90 pt-6 flex items-center ${
-                      currentStep > 1 ? "justify-between" : "justify-end"
-                    }`}
+                    className={`border-t border-ivory-200/90 pt-6 flex items-center ${currentStep > 1 ? "justify-between" : "justify-end"
+                      }`}
                   >
                     {currentStep > 1 && (
                       <button
@@ -1273,10 +1336,10 @@ function Register({
                         {submitting
                           ? "Submitting..."
                           : currentStep === 3
-                          ? "Review my answers"
-                          : currentStep === 4
-                          ? "Submit application"
-                          : "Continue"}
+                            ? "Review my answers"
+                            : currentStep === 4
+                              ? "Submit application"
+                              : "Continue"}
                       </span>
                       {!submitting && currentStep < 4 && (
                         <ArrowRight size={16} strokeWidth={2} />

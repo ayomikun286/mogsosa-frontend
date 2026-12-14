@@ -1,9 +1,8 @@
+
 import API from "../../config/app.js";
 
-
-
-export async function registerMember(payload) {
-  const response = await fetch(`${API}/auth/register`, {
+async function authRequest(endpoint, payload = {}) {
+  const response = await fetch(`${API}/api/auth/${endpoint}`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -15,9 +14,72 @@ export async function registerMember(payload) {
   const data = await response.json().catch(() => ({}));
 
   if (!response.ok) {
-    throw new Error(
-      data?.message || "Could not submit your application. Please try again."
+    const error = new Error(
+      data?.message || "Something went wrong. Please try again."
     );
+
+    error.status = response.status;
+    error.data = data;
+
+    throw error;
+  }
+
+  return data;
+}
+
+// Register member
+export async function registerMember(payload) {
+  return authRequest("register", payload);
+}
+
+// Login member
+export async function loginMember(credentials) {
+  return authRequest("login", {
+    email: credentials.email.trim().toLowerCase(),
+    password: credentials.password,
+  });
+}
+
+// Verify email
+export async function verifyEmail(token) {
+  return authRequest("verify-email", { token });
+}
+
+// Resend verification email
+export async function resendVerificationEmail(email) {
+  return authRequest("resend-verification", { email });
+}
+
+// Change email and resend verification
+export async function changeRegistrationEmail({
+  currentEmail,
+  newEmail,
+  password,
+}) {
+  return authRequest("change-email", {
+    currentEmail,
+    newEmail,
+    password,
+  });
+}
+
+
+// Get the currently logged-in unverified applicant
+export async function getVerificationStatus() {
+  const response = await fetch(`${API}/api/auth/application-status`, {
+    method: "GET",
+    credentials: "include",
+  });
+
+  const data = await response.json().catch(() => ({}));
+
+  if (!response.ok) {
+    const error = new Error(
+      data?.message || "Unable to retrieve your registration details."
+    );
+
+    error.status = response.status;
+    throw error;
   }
 
   return data;
