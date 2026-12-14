@@ -10,12 +10,14 @@ import {
 } from "lucide-react";
 
 import { verifyEmail } from "../../services/public/authService.js";
+import { useAuth } from "../../context/AuthContext.jsx";
+
 
 function VerifyEmailLink() {
     const [searchParams] = useSearchParams();
     const token = searchParams.get("token");
     const navigate = useNavigate();
-
+    const { checkAuth } = useAuth();
     const [status, setStatus] = useState("verifying");
     const [message, setMessage] = useState("");
 
@@ -35,6 +37,17 @@ function VerifyEmailLink() {
 
                 if (!isMounted) return;
 
+                // Refresh authentication after the backend creates the session cookie.
+                const authData = await checkAuth();
+
+                if (!isMounted) return;
+
+                if (!authData?.user) {
+                    throw new Error(
+                        "Email verified, but we couldn't establish your session. Please try logging in."
+                    );
+                }
+
                 setStatus("success");
                 setMessage(
                     response.message ||
@@ -46,7 +59,6 @@ function VerifyEmailLink() {
                         navigate("/dashboard-gateway", { replace: true });
                     }
                 }, 2000);
-
 
             } catch (error) {
                 if (!isMounted) return;
