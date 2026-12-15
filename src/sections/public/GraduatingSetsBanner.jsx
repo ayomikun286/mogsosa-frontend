@@ -12,7 +12,7 @@ const DEFAULT_YEARS = Array.from(
 function GraduatingSetsBanner({
   years = DEFAULT_YEARS,
   defaultYear = 2025,
-  browseTo = "/sets",
+  browseTo = "/class-sets",
   onFindSet,
 }) {
   const [selectedYear, setSelectedYear] = useState(String(defaultYear));
@@ -24,7 +24,7 @@ function GraduatingSetsBanner({
       onFindSet(selectedYear);
       return;
     }
-    navigate(`/sets/${selectedYear}`);
+    navigate(`/class-sets/${selectedYear}`);
   };
 
   return (

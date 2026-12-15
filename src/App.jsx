@@ -13,6 +13,8 @@ import VerifyEmail from "./page/auth/VerifyEmail.jsx";
 import DashboardGateway from "./routes/DashboardGateway.jsx";
 import PortalGateway from "./routes/PortalGateway.jsx";
 import VerifyEmailLink from "./page/auth/VerifyEmailLink.jsx"
+import ForgotPassword from "./page/auth/ForgotPassword.jsx";
+import ResetPassword from "./page/auth/ResetPassword.jsx";
 // Public components
 // import BackToTop from "./components/public/BackToTop.jsx";
 // import FloatingDonationButton from "./components/public/FloatingDonationButton.jsx";
@@ -47,8 +49,8 @@ function App() {
             <Route path="/pending-verification" element={<PendingVerification />} />
             <Route path="/verify-email" element={<VerifyEmail />} />
             <Route path="/verify-email-link" element={<VerifyEmailLink />} />
-
-
+            <Route path="/forgot-password" element={<ForgotPassword />} />
+             <Route path="Reset-password" element={<ResetPassword />} />
             <Route
                 path="/dashboard-gateway"
                 element={<DashboardGateway />}

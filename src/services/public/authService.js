@@ -84,3 +84,15 @@ export async function getVerificationStatus() {
 
   return data;
 }
+
+
+// Forgot password
+export async function forgotPassword(email) {
+  return authRequest("forgot-password", {
+    email: email.trim().toLowerCase(),
+  });
+}
+
+export async function resetPassword(payload) {
+  return authRequest("reset-password", payload);
+}

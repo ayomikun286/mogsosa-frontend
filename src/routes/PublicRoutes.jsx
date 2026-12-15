@@ -30,7 +30,7 @@ function PublicRoutes() {
             <Route path="leadership" element={<Leadership />} />
             <Route path="heritage" element={<Heritage />} />
             <Route path="class-sets" element={<ClassSet />} />
-            <Route path="/year-sets/:year" element={<YearSetDetailPage />} />
+            <Route path="/class-sets/:year" element={<YearSetDetailPage />} />
 
             <Route path="projects" element={<Projects />} />
             <Route path="/projects/:slug" element={<ProjectDetailPage />} />

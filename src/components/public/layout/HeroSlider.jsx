@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import Button from "../ui/Button.jsx";
 import { ArrowRight } from "lucide-react";
-
+import { useNavigate } from "react-router-dom";
 const HERO_SLIDES = [
     {
         src: "/images/aerial-front.webp",
@@ -19,6 +19,7 @@ function HeroSlider({
     children,
 }) {
     const [activeIndex, setActiveIndex] = useState(0);
+  const navigate = useNavigate();
 
     useEffect(() => {
         if (slides.length <= 1) return;
@@ -88,8 +89,8 @@ function HeroSlider({
                             </p>
 
                             <div className="flex flex-col w-full md:flex-row justify-start items-center gap-3">
-                                <Button className="w-full lg:w-fit" variant="ordinary">join MOGSOSA <ArrowRight size={20} /></Button>
-                                <Button className="w-full lg:w-fit" variant="white" >Sign in</Button>
+                                <Button  onClick={() => navigate("/register")} className="w-full lg:w-fit" variant="ordinary">join MOGSOSA <ArrowRight size={20} /></Button>
+                                <Button  onClick={() => navigate("/login")} className="w-full lg:w-fit" variant="white" >Sign in</Button>
                             </div>
 
 

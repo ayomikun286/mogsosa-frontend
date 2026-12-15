@@ -24,7 +24,7 @@ function buildDefaultSets(startYear = 2026, endYear = 1974) {
       year,
       title: `Set of ${year}`,
       statusLabel: "Representative to be confirmed",
-      to: `/year-sets/${year}`,
+      to: `/class-sets/${year}`,
     });
   }
   return list;
@@ -183,7 +183,7 @@ function GraduatingSetsSection({
                 return (
                   <Link
                     key={setItem.id}
-                    to={setItem.to || `/year-sets/${setItem.year}`}
+                    to={setItem.to || `/class-setss/${setItem.year}`}
                     className={cardClasses}
                   >
                     {cardInner}
