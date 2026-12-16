@@ -6,6 +6,7 @@ import SiteFooter from "../../components/public/layout/SiteFooter.jsx";
 import NewsDetailHero from "../../components/public/layout/NewsDetailHero.jsx";
 import Container from "../../components/public/layout/Container.jsx";
 import { NEWS_ARTICLES } from "../../data/newsData.js";
+import PageTitle from "../../components/public/ui/PageTittle.jsx";
 
 function NewsDetailPage({ articles = NEWS_ARTICLES }) {
     const { slug } = useParams();
@@ -40,6 +41,8 @@ function NewsDetailPage({ articles = NEWS_ARTICLES }) {
 
     return (
         <div className="min-h-screen flex flex-col bg-ivory-50">
+            <PageTitle title={"News and Stories | MOGSOSA"} />
+
             <SiteHeader />
 
             <NewsDetailHero

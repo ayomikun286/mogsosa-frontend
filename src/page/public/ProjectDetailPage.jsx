@@ -5,6 +5,7 @@ import SiteHeader from "../../components/public/layout/SiteHeader.jsx";
 import SiteFooter from "../../components/public/layout/SiteFooter.jsx";
 import HeroReuse from "../../components/public/layout/heroReuse.jsx";
 import Container from "../../components/public/layout/Container.jsx";
+import PageTitle from "../../components/public/ui/PageTittle.jsx";
 
 const EXAMPLE_PROJECTS_BY_SLUG = {
   "science-laboratory-renewal": {
@@ -131,6 +132,8 @@ function ProjectDetailPage({ projectsBySlug = EXAMPLE_PROJECTS_BY_SLUG }) {
 
   return (
     <div className="min-h-screen flex flex-col bg-ivory-50">
+      <PageTitle title={"School Projects | MOGSOSA"} />
+
       <SiteHeader />
 
       <HeroReuse

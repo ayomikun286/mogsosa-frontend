@@ -1,9 +1,9 @@
 
 import API from "../../config/app.js";
 
-async function authRequest(endpoint, payload = {}) {
+async function authRequest(endpoint, payload = {}, method = "POST") {
   const response = await fetch(`${API}/api/auth/${endpoint}`, {
-    method: "POST",
+    method,
     headers: {
       "Content-Type": "application/json",
     },
@@ -95,4 +95,21 @@ export async function forgotPassword(email) {
 
 export async function resetPassword(payload) {
   return authRequest("reset-password", payload);
+};
+
+
+
+// Upgrade an approved applicant session to a member session
+export async function upgradeApplicantSession() {
+  return authRequest("upgrade-applicant-session");
+};
+
+
+
+export async function submitInformationResponse(response) {
+  return authRequest(
+    "submit-information-response",
+    { response },
+    "PATCH"
+  );
 }

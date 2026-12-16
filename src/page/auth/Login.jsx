@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 
 import { loginMember } from "../../services/public/authService.js";
+import PageTitle from "../../components/public/ui/PageTittle.jsx";
 
 function Login({
   crestSrc = "/images/mogsosa-crest.png",
@@ -95,6 +96,8 @@ function Login({
 
   return (
     <div className="min-h-screen grid grid-cols-1 lg:grid-cols-12 bg-ivory-50">
+
+<PageTitle title={"Sign in | MOGSOSA"} />
 
       {/* Left Brand & Value Proposition Panel */}
       <aside className="hidden relative lg:col-span-5 xl:col-span-5 bg-heritage-950 text-white overflow-hidden lg:sticky lg:top-0 lg:h-screen lg:flex flex-col justify-between p-8 sm:p-10 lg:p-11">

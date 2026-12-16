@@ -1,7 +1,14 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { getVerificationStatus } from "../../services/public/authService.js";
+
+import {
+  getVerificationStatus,
+  upgradeApplicantSession,
+  submitInformationResponse,
+} from "../../services/public/authService.js";
+
+import PageTitle from "../../components/public/ui/PageTittle.jsx";
 
 import {
   ArrowLeft,
@@ -91,8 +98,8 @@ const STATUS_META = {
 function PendingVerification({
   crestSrc = "/images/mogsosa-crest.png",
   backgroundImage = "/images/aerial-courtyard.webp",
-  memberAreaTo = "/member",
-  onSubmitVerifierReply = null,
+  memberAreaTo = "/dashboard/member",
+  onSubmitVerifierReply = submitInformationResponse,
 }) {
   const navigate = useNavigate();
 
@@ -101,51 +108,56 @@ function PendingVerification({
   const [loadError, setLoadError] = useState("");
   const [retryCount, setRetryCount] = useState(0);
 
+  const [portalLoading, setPortalLoading] = useState(false);
+  const [portalError, setPortalError] = useState("");
+
   const [verifierReply, setVerifierReply] = useState("");
   const [replySubmitting, setReplySubmitting] = useState(false);
   const [replyFeedback, setReplyFeedback] = useState("");
   const [replyError, setReplyError] = useState("");
 
   // Fetch the currently authenticated applicant's information.
-  const loadApplication = useCallback(async (showLoader = true) => {
-    try {
-      if (showLoader) {
-        setLoading(true);
-      }
+  const loadApplication = useCallback(
+    async (showLoader = true) => {
+      try {
+        if (showLoader) {
+          setLoading(true);
+        }
 
-      setLoadError("");
+        setLoadError("");
 
-      const data = await getVerificationStatus();
+        const data = await getVerificationStatus();
 
-      // Supports either { application: {...} } or a direct application object.
-      const applicationData = data?.application || data;
+        // Supports either { application: {...} } or a direct application object.
+        const applicationData = data?.application || data;
 
+        if (!applicationData?.status) {
+          throw new Error(
+            "Your application details could not be retrieved. Please try again."
+          );
+        }
 
+        setApplication(applicationData);
+      } catch (error) {
+        if (error?.status === 401 || error?.status === 403) {
+          navigate("/login", { replace: true });
+          return;
+        }
 
-      if (!applicationData?.status) {
-        throw new Error(
-          "Your application details could not be retrieved. Please try again."
+        setLoadError(
+          error?.message ||
+          "Unable to retrieve your application details. Please try again."
         );
+      } finally {
+        if (showLoader) {
+          setLoading(false);
+        }
       }
+    },
+    [navigate]
+  );
 
-      setApplication(applicationData);
-    } catch (error) {
-      if (error?.status === 401 || error?.status === 403) {
-        navigate("/login", { replace: true });
-        return;
-      }
-
-      setLoadError(
-        error?.message ||
-        "Unable to retrieve your application details. Please try again."
-      );
-    } finally {
-      if (showLoader) {
-        setLoading(false);
-      }
-    }
-  }, [navigate]);
-
+  // Initial load and automatic status polling.
   useEffect(() => {
     loadApplication(true);
 
@@ -156,12 +168,37 @@ function PendingVerification({
     return () => clearInterval(pollingInterval);
   }, [loadApplication, retryCount]);
 
-
   const handleRetry = () => {
     setRetryCount((previous) => previous + 1);
   };
 
-  // Loading screen
+  // Upgrade approved applicant session.
+  const handleGoToPortal = async () => {
+    if (portalLoading) return;
+
+    try {
+      setPortalLoading(true);
+      setPortalError("");
+
+      await upgradeApplicantSession();
+
+      navigate(memberAreaTo, { replace: true });
+    } catch (err) {
+      if (err?.status === 401) {
+        navigate("/login", { replace: true });
+        return;
+      }
+
+      setPortalError(
+        err?.message ||
+        "Could not open the portal right now. Please try again."
+      );
+    } finally {
+      setPortalLoading(false);
+    }
+  };
+
+  // Loading screen.
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-ivory-50 px-6">
@@ -187,7 +224,7 @@ function PendingVerification({
     );
   }
 
-  // Error screen
+  // Error screen.
   if (loadError || !application) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-ivory-50 px-6">
@@ -238,10 +275,19 @@ function PendingVerification({
   const PillIcon = currentMeta.pillIcon;
   const activeStepIndex = currentMeta.stepIndex;
 
-  const pendingInformationRequest =
-    application?.informationRequests?.find(
-      (request) => request.status === "pending"
-    );
+  // Find pending and answered information requests.
+  const pendingInformationRequest = application?.informationRequests?.find(
+    (request) => request.status === "pending"
+  );
+
+  const latestAnsweredInformationRequest = [
+    ...(application?.informationRequests || []),
+  ]
+    .filter((request) => request.status === "answered")
+    .sort(
+      (a, b) =>
+        new Date(b.respondedAt || 0) - new Date(a.respondedAt || 0)
+    )[0];
 
   const setTitle = application?.yearSet?.name || "Graduating class";
 
@@ -271,26 +317,33 @@ function PendingVerification({
     },
   ];
 
+  // Submit applicant's response.
   const handleReplySubmit = async (e) => {
     e.preventDefault();
 
-    if (!verifierReply.trim() || replySubmitting) return;
+    if (
+      !verifierReply.trim() ||
+      replySubmitting ||
+      !onSubmitVerifierReply ||
+      !pendingInformationRequest
+    ) {
+      return;
+    }
 
     try {
       setReplySubmitting(true);
       setReplyError("");
       setReplyFeedback("");
 
-      if (onSubmitVerifierReply) {
-        await onSubmitVerifierReply(verifierReply.trim());
-      } else {
-        throw new Error("Reply submission is not available yet.");
-      }
+      await onSubmitVerifierReply(verifierReply.trim());
 
       setVerifierReply("");
 
+      // Refresh application so the answered request is displayed.
+      await loadApplication(false);
+
       setReplyFeedback(
-        "Your reply has been sent to your graduating class's verifier."
+        "Your response has been submitted successfully."
       );
     } catch (err) {
       setReplyError(
@@ -304,6 +357,8 @@ function PendingVerification({
 
   return (
     <div className="min-h-screen grid grid-cols-1 lg:grid-cols-12 bg-ivory-50">
+      <PageTitle title={"Pending verification | MOGSOSA"} />
+
       {/* Left Brand & Value Proposition Panel */}
       <aside className="hidden relative lg:col-span-5 xl:col-span-5 bg-heritage-950 text-white overflow-hidden lg:sticky lg:top-0 lg:h-screen lg:flex flex-col justify-between p-8 sm:p-10 lg:p-11">
         {backgroundImage && (
@@ -387,10 +442,10 @@ function PendingVerification({
             <div className="space-y-4">
               <div
                 className={`flex h-11 w-11 items-center justify-center rounded-full border ${isApproved
-                  ? "border-emerald-300/90 bg-[#edf8f1] text-emerald-700"
-                  : isRejected
-                    ? "border-red-300 bg-red-50 text-red-700"
-                    : "border-heritage-800/25 bg-[#fbf1f0] text-heritage-800"
+                    ? "border-emerald-300/90 bg-[#edf8f1] text-emerald-700"
+                    : isRejected
+                      ? "border-red-300 bg-red-50 text-red-700"
+                      : "border-heritage-800/25 bg-[#fbf1f0] text-heritage-800"
                   }`}
               >
                 {isApproved ? (
@@ -433,48 +488,81 @@ function PendingVerification({
               {/* Status: Approved */}
               {isApproved && (
                 <div className="space-y-5">
-                  <div className="rounded-2xl border border-emerald-200/90 bg-[#edf8f1] p-5 sm:p-6 flex items-start gap-3.5">
-                    <CheckCircle2
-                      size={20}
-                      strokeWidth={2}
-                      className="mt-0.5 shrink-0 text-emerald-700"
-                    />
 
-                    <div className="space-y-1">
-                      <p className="text-sm sm:text-base font-semibold text-emerald-900 leading-snug">
-                        Welcome to MOGSOSA. You are now a verified member.
-                      </p>
+                  <div className="rounded-2xl border border-emerald-200/90 bg-[#edf8f1] p-5 sm:p-6 space-y-4">
+                    <div className="flex items-start gap-3.5">
+                      <CheckCircle2
+                        size={20}
+                        strokeWidth={2}
+                        className="mt-0.5 shrink-0 text-emerald-700"
+                      />
 
-                      {application?.membershipNumber && (
-                        <p className="text-xs sm:text-sm text-emerald-950/90">
-                          Membership number:{" "}
-                          <span className="font-semibold">
-                            {application.membershipNumber}
-                          </span>
+                      <div className="space-y-1">
+                        <p className="text-sm sm:text-base font-semibold text-emerald-900 leading-snug">
+                          Welcome to MOGSOSA. You are now a verified member.
                         </p>
-                      )}
+
+                        <p className="text-xs sm:text-sm text-emerald-800">
+                          Your membership application has been approved successfully.
+                        </p>
+                      </div>
                     </div>
+
+                    {application?.applicant?.alumniId && (
+                      <div className="rounded-xl border border-emerald-200 bg-white/80 p-4">
+                        <div className="flex items-center gap-2 text-emerald-800">
+                          <IdCard size={18} />
+
+                          <p className="text-xs font-semibold uppercase tracking-wide">
+                            Your MOGSOSA Alumni ID
+                          </p>
+                        </div>
+
+                        <p className="mt-2 text-xl sm:text-2xl font-bold tracking-wider text-heritage-950">
+                          {application.applicant.alumniId}
+                        </p>
+
+                        <p className="mt-1 text-xs text-ink-muted">
+                          Keep this ID safe. It uniquely identifies your alumni membership.
+                        </p>
+                      </div>
+                    )}
                   </div>
 
-                  <div>
-                    <Link
-                      to={memberAreaTo}
-                      className="inline-flex items-center gap-2 rounded-xl bg-heritage-800 px-6 py-3.5 text-sm font-semibold text-white shadow-2xs transition-colors hover:bg-heritage-900"
+                  <div className="space-y-2">
+                    <button
+                      type="button"
+                      onClick={handleGoToPortal}
+                      disabled={portalLoading}
+                      className="inline-flex items-center gap-2 rounded-xl bg-heritage-800 px-6 py-3.5 text-sm font-semibold text-white shadow-2xs transition-colors hover:bg-heritage-900 cursor-pointer disabled:opacity-60"
                     >
-                      <span>Go to the member area</span>
-                      <ArrowRight size={16} strokeWidth={2} />
-                    </Link>
+                      {portalLoading && (
+                        <LoaderCircle size={16} className="animate-spin" />
+                      )}
+
+                      <span>
+                        {portalLoading ? "Opening portal..." : "Go to portal"}
+                      </span>
+
+                      {!portalLoading && (
+                        <ArrowRight size={16} strokeWidth={2} />
+                      )}
+                    </button>
+
+                    {portalError && (
+                      <p className="text-xs font-medium text-red-700">
+                        {portalError}
+                      </p>
+                    )}
                   </div>
+
                 </div>
               )}
 
               {/* Status: Rejected */}
               {isRejected && (
                 <div className="flex items-start gap-3 text-sm sm:text-[15px] leading-relaxed text-red-800">
-                  <AlertCircle
-                    size={18}
-                    className="mt-1 shrink-0"
-                  />
+                  <AlertCircle size={18} className="mt-1 shrink-0" />
                   <p>
                     Your membership application has been declined. Please
                     contact the association for further information.
@@ -535,70 +623,153 @@ function PendingVerification({
               {/* Status: Additional information required */}
               {statusKey === "more_information_requested" && (
                 <div className="space-y-5">
-                  <div className="rounded-2xl border border-sky-200/90 bg-[#f2f7fc] p-5 sm:p-6 space-y-3">
-                    <div className="flex items-center gap-2 text-sm font-semibold text-sky-900">
-                      <HelpCircle
-                        size={17}
-                        strokeWidth={2}
-                        className="shrink-0 text-sky-800"
-                      />
+                  {/* Show the question and reply form only while a request is pending. */}
+                  {pendingInformationRequest && (
+                    <>
+                      <div className="rounded-2xl border border-sky-200/90 bg-[#f2f7fc] p-5 sm:p-6 space-y-3">
+                        <div className="flex items-center gap-2 text-sm font-semibold text-sky-900">
+                          <HelpCircle
+                            size={17}
+                            strokeWidth={2}
+                            className="shrink-0 text-sky-800"
+                          />
 
-                      <span>Your set&apos;s verifier has asked a question</span>
-                    </div>
+                          <span>
+                            Your set&apos;s verifier has asked a question
+                          </span>
+                        </div>
 
-                    <blockquote className="ml-1.5 border-l-2 border-sky-300 pl-3.5 text-sm sm:text-[15px] leading-relaxed text-heritage-950">
-                      {pendingInformationRequest?.message ||
-                        "Please provide additional details to help your graduating class confirm your attendance."}
-                    </blockquote>
-                  </div>
+                        <blockquote className="ml-1.5 border-l-2 border-sky-300 pl-3.5 text-sm sm:text-[15px] leading-relaxed text-heritage-950">
+                          {pendingInformationRequest.message}
+                        </blockquote>
+                      </div>
 
-                  <form onSubmit={handleReplySubmit} className="space-y-3">
-                    <label
-                      htmlFor="verifier-reply-input"
-                      className="block text-sm font-semibold text-heritage-950"
-                    >
-                      Your reply
-                    </label>
+                      <form onSubmit={handleReplySubmit} className="space-y-3">
+                        <label
+                          htmlFor="verifier-reply-input"
+                          className="block text-sm font-semibold text-heritage-950"
+                        >
+                          Your reply
+                        </label>
 
-                    <textarea
-                      id="verifier-reply-input"
-                      rows={3}
-                      maxLength={500}
-                      placeholder="Write your answer for your graduating class's verifier..."
-                      value={verifierReply}
-                      onChange={(e) => {
-                        setVerifierReply(e.target.value);
-                        if (replyError) setReplyError("");
-                      }}
-                      className="w-full rounded-xl border border-ivory-300 bg-white px-4 py-3 text-sm text-heritage-950 placeholder:text-ink-muted focus:border-heritage-800 focus:outline-none"
-                    />
+                        <textarea
+                          id="verifier-reply-input"
+                          rows={3}
+                          maxLength={500}
+                          placeholder="Write your answer for your graduating class's verifier..."
+                          value={verifierReply}
+                          disabled={replySubmitting}
+                          onChange={(e) => {
+                            setVerifierReply(e.target.value);
 
-                    {replyError && (
-                      <p className="text-xs font-medium text-red-700">
-                        {replyError}
-                      </p>
+                            if (replyError) {
+                              setReplyError("");
+                            }
+                          }}
+                          className="w-full rounded-xl border border-ivory-300 bg-white px-4 py-3 text-sm text-heritage-950 placeholder:text-ink-muted focus:border-heritage-800 focus:outline-none disabled:opacity-60"
+                        />
+
+                        <div className="text-right text-xs text-ink-muted">
+                          {verifierReply.length}/500 characters
+                        </div>
+
+                        {replyError && (
+                          <p className="text-xs font-medium text-red-700">
+                            {replyError}
+                          </p>
+                        )}
+
+                        {replyFeedback && (
+                          <p className="text-xs font-medium text-emerald-700">
+                            {replyFeedback}
+                          </p>
+                        )}
+
+                        <div>
+                          <button
+                            type="submit"
+                            disabled={
+                              replySubmitting ||
+                              !verifierReply.trim() ||
+                              !onSubmitVerifierReply
+                            }
+                            className="inline-flex items-center justify-center gap-2 rounded-xl bg-heritage-800 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-heritage-900 cursor-pointer disabled:opacity-50"
+                          >
+                            {replySubmitting && (
+                              <LoaderCircle
+                                size={15}
+                                className="animate-spin"
+                              />
+                            )}
+
+                            {replySubmitting
+                              ? "Sending reply..."
+                              : "Send reply"}
+                          </button>
+                        </div>
+                      </form>
+                    </>
+                  )}
+
+                  {/* Show confirmation after the backend marks the request answered. */}
+                  {!pendingInformationRequest &&
+                    latestAnsweredInformationRequest && (
+                      <div className="rounded-2xl border border-emerald-200 bg-[#edf8f1] p-5 sm:p-6 space-y-4">
+                        <div className="flex items-start gap-3">
+                          <CheckCircle2
+                            size={21}
+                            className="mt-0.5 shrink-0 text-emerald-700"
+                          />
+
+                          <div className="space-y-1">
+                            <h3 className="text-sm sm:text-base font-semibold text-emerald-900">
+                              Response submitted successfully
+                            </h3>
+
+                            <p className="text-sm leading-relaxed text-emerald-800">
+                              Your response has been received and is awaiting
+                              review by your graduating class&apos;s verifier.
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="space-y-2 border-t border-emerald-200 pt-4">
+                          <p className="text-xs font-semibold uppercase tracking-wide text-emerald-900">
+                            Verifier&apos;s question
+                          </p>
+
+                          <p className="text-sm leading-relaxed text-heritage-950">
+                            {latestAnsweredInformationRequest.message}
+                          </p>
+                        </div>
+
+                        <div className="space-y-2">
+                          <p className="text-xs font-semibold uppercase tracking-wide text-emerald-900">
+                            Your submitted response
+                          </p>
+
+                          <blockquote className="rounded-xl border border-emerald-200 bg-white/80 p-4 text-sm leading-relaxed text-heritage-950">
+                            {latestAnsweredInformationRequest.response}
+                          </blockquote>
+                        </div>
+
+                        <p className="text-xs text-emerald-800">
+                          You do not need to submit another response. Please
+                          wait while your application is reviewed.
+                        </p>
+                      </div>
                     )}
 
-                    {replyFeedback && (
-                      <p className="text-xs font-medium text-emerald-700">
-                        {replyFeedback}
-                      </p>
+                  {/* Fallback when neither request is available. */}
+                  {!pendingInformationRequest &&
+                    !latestAnsweredInformationRequest && (
+                      <div className="rounded-xl border border-sky-200 bg-[#f2f7fc] p-5">
+                        <p className="text-sm leading-relaxed text-sky-900">
+                          Your application requires additional information.
+                          Please refresh your application details shortly.
+                        </p>
+                      </div>
                     )}
-
-                    <div>
-                      <button
-                        type="submit"
-                        disabled={
-                          replySubmitting ||
-                          !verifierReply.trim() ||
-                          !onSubmitVerifierReply
-                        }
-                        className="inline-flex items-center justify-center rounded-xl bg-heritage-800 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-heritage-900 cursor-pointer disabled:opacity-50"
-                      >
-                        {replySubmitting ? "Sending reply..." : "Send reply"}
-                      </button>
-                    </div>
-                  </form>
                 </div>
               )}
 
@@ -606,13 +777,10 @@ function PendingVerification({
               <div className="border-t border-ivory-200/90 pt-6">
                 <ol className="relative space-y-6">
                   {timelineSteps.map((step, index) => {
-                    const isCompleted =
-                      isApproved || index < activeStepIndex;
+                    const isCompleted = isApproved || index < activeStepIndex;
 
                     const isCurrent =
-                      !isApproved &&
-                      !isRejected &&
-                      index === activeStepIndex;
+                      !isApproved && !isRejected && index === activeStepIndex;
 
                     const IconComponent = isCurrent
                       ? currentMeta.activeStepIcon
@@ -628,19 +796,17 @@ function PendingVerification({
                         {!isLast && (
                           <span
                             aria-hidden="true"
-                            className={`absolute left-[17px] top-9 h-6 w-px ${isCompleted
-                              ? "bg-heritage-800"
-                              : "bg-ivory-300"
+                            className={`absolute left-[17px] top-9 h-6 w-px ${isCompleted ? "bg-heritage-800" : "bg-ivory-300"
                               }`}
                           />
                         )}
 
                         <span
                           className={`relative z-10 flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors ${isCompleted
-                            ? "bg-heritage-800 text-white"
-                            : isCurrent
-                              ? currentMeta.activeNodeClasses
-                              : "border border-ivory-300 bg-white text-ink-muted"
+                              ? "bg-heritage-800 text-white"
+                              : isCurrent
+                                ? currentMeta.activeNodeClasses
+                                : "border border-ivory-300 bg-white text-ink-muted"
                             }`}
                         >
                           {isCompleted ? (
@@ -653,8 +819,8 @@ function PendingVerification({
                         <div className="flex flex-wrap items-baseline gap-2">
                           <span
                             className={`text-sm sm:text-[15px] ${isCompleted || isCurrent
-                              ? "font-semibold text-heritage-950"
-                              : "font-medium text-ink-muted"
+                                ? "font-semibold text-heritage-950"
+                                : "font-medium text-ink-muted"
                               }`}
                           >
                             {step.label}

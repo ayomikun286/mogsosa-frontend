@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { getAvailableYearSets } from "../../services/public/yearSetService.js";
 import { registerMember } from "../../services/public/authService.js";
+import PageTitle from "../../components/public/ui/PageTittle.jsx";
 
 const STEPS = [
   { number: 1, label: "You" },
@@ -326,6 +327,9 @@ function Register({
 
   return (
     <div className="min-h-screen grid grid-cols-1 lg:grid-cols-12 bg-ivory-50">
+
+       <PageTitle title={"Join MOGSOSA | MOGSOSA"} />
+
       {/* Left Brand & Value Proposition Panel */}
       <aside className="hidden relative lg:col-span-6 xl:col-span-5 bg-heritage-950 text-white overflow-hidden lg:sticky lg:top-0 lg:h-screen lg:flex flex-col justify-between p-8 sm:p-10 lg:p-11">
         {backgroundImage && (
@@ -1309,7 +1313,7 @@ function Register({
                 {/* Footer Navigation Buttons (Steps 1–4) */}
                 {currentStep < 5 && (
                   <div
-                    className={`border-t border-ivory-200/90 pt-6 flex items-center ${currentStep > 1 ? "justify-between" : "justify-end"
+                    className={`border-t space-y-2 flex-wrap border-ivory-200/90 pt-6 flex items-center ${currentStep > 1 ? "justify-between" : "justify-end"
                       }`}
                   >
                     {currentStep > 1 && (

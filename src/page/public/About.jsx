@@ -7,12 +7,14 @@ import GovernanceSection from "../../sections/public/GovernanceSection.jsx"
 import SiteHeader from "../../components/public/layout/SiteHeader.jsx";
 import SiteFooter from "../../components/public/layout/SiteFooter.jsx"
 import { Link } from "react-router-dom";
-
+import PageTitle from "../../components/public/ui/PageTittle.jsx";
 
 import { Eye, Target } from "lucide-react"; const About = () => {
   return (
     <>
       <SiteHeader />
+
+       <PageTitle title={"About MOGSOSA | MOGSOSA"} />
 
       <HeroReuse pageTitle="About MOGSOSA" eyeBrow="About MOGSOSA" description="Who we are, why the association exists and how it is organised." />
 

@@ -7,6 +7,8 @@ import EventDetailHero from "../../components/public/layout/EventDetailHero.jsx"
 import Container from "../../components/public/layout/Container.jsx";
 import { EVENTS_LIST } from "../../data/eventsData.js";
 import EventDetailSection from "../../sections/public/EventDetailSection.jsx";
+import PageTitle from "../../components/public/ui/PageTittle.jsx";
+
 function EventDetailPage({ events = EVENTS_LIST }) {
   const { slug } = useParams();
   const [copied, setCopied] = useState(false);
@@ -40,6 +42,8 @@ function EventDetailPage({ events = EVENTS_LIST }) {
 
   return (
     <div className="min-h-screen flex flex-col bg-ivory-50">
+        <PageTitle title={"Events | MOGSOSA"} />
+
       <SiteHeader />
 
       <EventDetailHero

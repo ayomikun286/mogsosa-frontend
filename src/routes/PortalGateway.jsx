@@ -25,7 +25,7 @@ function PortalGateway() {
   }
 
   // All active users enter the Members' Dashboard by default.
-  return <Navigate to="/member" replace />;
+  return <Navigate to="/dashboard/member" replace />;
 }
 
 export default PortalGateway;

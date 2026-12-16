@@ -10,6 +10,8 @@ import JoinCtaSection from "../../components/public/layout/JoinCtaSection.jsx";
 import SiteFooter from "../../components/public/layout/SiteFooter.jsx";
 import AnnouncementsAndActivities from "../../sections/public/AnnouncementsAndActivities.jsx";
 import GraduatingSetsBanner from "../../sections/public/GraduatingSetsBanner.jsx";
+import PageTitle from "../../components/public/ui/PageTittle.jsx";
+
 import { Link } from "react-router-dom";
 const Home = () => {
 
@@ -18,6 +20,9 @@ const Home = () => {
 
   return (
     <>
+
+     <PageTitle title={"MOGSOSA| Moslem Grammar School Old Student' Association"} />
+
       <SiteHeader />
       <HeroSlider />
 

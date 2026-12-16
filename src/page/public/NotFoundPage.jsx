@@ -1,8 +1,7 @@
 import React from "react";
 import { Link } from "react-router-dom";
-import SiteHeader from "../../components/public/layout/SiteHeader.jsx";
-import SiteFooter from "../../components/public/layout/SiteFooter.jsx";
 import Container from "../../components/public/layout/Container.jsx";
+import PageTitle from "../../components/public/ui/PageTittle.jsx";
 
 function NotFoundPage({
   logoSrc = "/images/mogsosa-crest.png",
@@ -15,7 +14,8 @@ function NotFoundPage({
 }) {
   return (
     <div className="min-h-screen flex flex-col bg-[#fbf7f0]">
-     
+     <PageTitle title={"Page not Found | MOGSOSA"} />
+
 
       <main className="flex flex-1 items-center justify-center py-16 sm:py-24">
         <Container size="narrow">

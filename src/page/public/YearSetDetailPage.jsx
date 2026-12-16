@@ -12,10 +12,10 @@ import {
 import SiteHeader from "../../components/public/layout/SiteHeader.jsx";
 import SiteFooter from "../../components/public/layout/SiteFooter.jsx";
 import Container from "../../components/public/layout/Container.jsx";
-import HeroReuse from "../../components/public/layout/heroReuse.jsx"
 import SetDetailHero from "../../components/public/layout/SetDetailHero.jsx";
 const MIN_YEAR = 1974;
 const MAX_YEAR = 2026;
+import PageTitle from "../../components/public/ui/PageTittle.jsx";
 
 // Optional per-year overrides; any year not listed falls back cleanly to defaults
 const SET_DETAILS_BY_YEAR = {
@@ -48,6 +48,8 @@ function YearSetDetailPage({ onJoin = null }) {
 
   return (
     <div className="min-h-screen flex flex-col bg-ivory-50">
+      <PageTitle title={"Graduating Sets | MOGSOSA"} />
+
       <SiteHeader />
 
       <SetDetailHero

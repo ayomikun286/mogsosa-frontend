@@ -12,6 +12,7 @@ import {
   Eye,
   EyeOff,
 } from "lucide-react";
+import PageTitle from "../../components/public/ui/PageTittle.jsx";
 
 
 import {
@@ -164,6 +165,8 @@ function VerifyEmail({
 
   return (
     <div className="min-h-screen grid grid-cols-1 lg:grid-cols-12 bg-ivory-50">
+      <PageTitle title={"Verify Email | MOGSOSA"} />
+
       {/* Left Brand & Value Proposition Panel */}
       <aside className="hidden relative lg:col-span-6 xl:col-span-5 bg-heritage-950 text-white overflow-hidden lg:sticky lg:top-0 lg:h-screen lg:flex flex-col justify-between p-8 sm:p-10 lg:p-11">
         {backgroundImage && (

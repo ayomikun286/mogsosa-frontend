@@ -11,6 +11,7 @@ import {
 
 import { verifyEmail } from "../../services/public/authService.js";
 import { useAuth } from "../../context/AuthContext.jsx";
+import PageTitle from "../../components/public/ui/PageTittle.jsx";
 
 
 function VerifyEmailLink() {
@@ -81,6 +82,8 @@ function VerifyEmailLink() {
 
     return (
         <main className="min-h-screen flex items-center justify-center bg-[#f8fafc] px-4 py-12">
+            <PageTitle title={"MOGSOSA"} />
+
             <div className="w-full max-w-md rounded-2xl bg-white p-8 text-center shadow-lg">
 
                 {status === "verifying" && (
