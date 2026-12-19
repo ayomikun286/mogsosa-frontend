@@ -24,3 +24,29 @@ export const updateMemberProfile = async (profileData) => {
     throw error;
   }
 };
+
+
+export const resendMemberVerification = async () => {
+  try {
+    const response = await fetch(
+      `${API}/api/member/resend-verification`,
+      {
+        method: "POST",
+        credentials: "include",
+      }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(
+        data.message || "Unable to send verification email."
+      );
+    }
+
+    return data;
+  } catch (error) {
+    console.error("Resend verification service error:", error);
+    throw error;
+  }
+};

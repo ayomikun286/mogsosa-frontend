@@ -5,7 +5,7 @@ import "./App.css";
 // Public website
 import PublicRoutes from "./routes/PublicRoutes.jsx";
 import BackToTop from "./components/public/layout/BackToTop.jsx";
-
+import { ActionFeedbackProvider } from "./components/shared/ActionFeedbackProvider.jsx";
 // Authentication & gateways
 import Register from "./page/auth/Register.jsx";
 import Login from "./page/auth/Login.jsx";
@@ -23,9 +23,33 @@ import Dashboard from "./page/members/Dashboard.jsx";
 import MyProfile from "./page/members/MyProfile.jsx"
 import MySet from "./page/members/MySet.jsx";
 import FindClassmates from "./page/members/FindClassmates.jsx";
+import InformationCentre from "./page/members/InformationCentre.jsx"
+import Events from "./page/members/Events.jsx";
+import Documents from "./page/members/Documents.jsx";
+import EventDetails from "./page/members/EventDetails.jsx";
+import AccountSettings from "./page/members/AccountSettings.jsx";
+
+
+
+
+
+
+
+
+
+// admin ================================================= //
+import AdminLayout from "./page/admin/AdminLayout.jsx";
+import Overview from "./page/admin/Overview.jsx";
+import VerificationQueue from "./page/admin/VerificationQueue.jsx";
+import MembersPage from "./page/admin/MembersPage.jsx"
+import GraduatingSetsPage from "./page/admin/GraduatingSetsPage.jsx";
+import AwaitingExecutiveApproval from "./page/admin/AwaitingExecutiveApproval.jsx";
+import AnnouncementsPage from "./page/admin/AnnouncementsPage.jsx";
+import RolesAndAccess from "./page/admin/RolesAndAccess.jsx";
 function App() {
     return (
-        <Routes>
+        <ActionFeedbackProvider>
+            <Routes>
             {/* ========================================
                 AUTHENTICATION & GATEWAYS
             ======================================== */}
@@ -38,22 +62,46 @@ function App() {
             <Route path="/reset-password" element={<ResetPassword />} />
             <Route path="/dashboard-gateway" element={<DashboardGateway />} />
             <Route path="/portal-gateway" element={<PortalGateway />} />
-{/* ========================================
+            {/* ========================================
     PROTECTED MEMBER PORTAL
 ======================================== */}
-<Route element={<ProtectedRoute />}>
-    <Route path="/dashboard/member" element={<MemberLayout />}>
-        <Route index element={<Dashboard />} />
+            <Route element={<ProtectedRoute />}>
+                <Route path="/dashboard/member" element={<MemberLayout />}>
+                    <Route index element={<Dashboard />} />
 
-        {/* Future protected pages */}
-        <Route path="profile" element={<MyProfile />} />
-        <Route path="my-set" element={<MySet />} />
-        <Route path="directory" element={<FindClassmates />} />
-        {/* <Route path="info" element={<InformationCentre />} /> */}
-        {/* <Route path="events" element={<Events />} /> */}
-        {/* <Route path="documents" element={<Documents />} /> */}
-    </Route>
-</Route>
+                    {/* Future protected pages */}
+                    <Route path="profile" element={<MyProfile />} />
+                    <Route path="my-set" element={<MySet />} />
+                    <Route path="directory" element={<FindClassmates />} />
+                    <Route path="announcements" element={<InformationCentre />} />
+                    <Route path="events" element={<Events />} />
+                    <Route path="events/:eventId" element={<EventDetails />} />
+                    <Route path="documents" element={<Documents />} />
+                    <Route path="settings" element={<AccountSettings />} />
+                    {/* <Route path="documents" element={<Documents />} /> */}
+                </Route>
+            </Route>
+
+            <Route element={<ProtectedRoute />}>
+                <Route path="/dashboard/admin" element={<AdminLayout />}>
+
+                    <Route index element={<Overview />} />
+                    <Route path="verification" element={<VerificationQueue />} />
+                    <Route path="members" element={<MembersPage />} />
+                    <Route path="class-sets" element={<GraduatingSetsPage />} />
+                    <Route path="approvers" element={<AwaitingExecutiveApproval />} />
+                    <Route path="role" element={<RolesAndAccess />} />
+                    <Route path="announcement" element={<AnnouncementsPage />} />
+                    {/* <Route path="documents" element={<Documents />} /> */}
+
+{/* 
+                    <Route path="settings" element={<AccountSettings />} /> */}
+
+
+                </Route>
+            
+            
+            </Route>
 
             {/* ========================================
                 PUBLIC WEBSITE
@@ -68,6 +116,7 @@ function App() {
                 }
             />
         </Routes>
+        </ActionFeedbackProvider>
     );
 }
 

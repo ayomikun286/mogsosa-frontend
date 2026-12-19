@@ -42,3 +42,28 @@
                     |
                     v
               PortalGateway
+
+
+
+
+
+
+
+News & Announcements
+├── Create Announcement
+├── Edit Announcement
+├── Review & Approve
+├── Publish / Unpublish
+├── Categories
+├── Audience & Visibility
+└── Archive
+
+Events & Meetings
+├── Create Event
+├── Edit Event
+├── Publish Event
+├── Virtual Meeting Details
+├── Attendance
+├── Recordings
+├── Meeting Minutes
+└── Event Archive

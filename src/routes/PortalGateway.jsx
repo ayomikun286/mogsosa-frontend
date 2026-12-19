@@ -1,4 +1,3 @@
-
 import { Navigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
 
@@ -24,7 +23,16 @@ function PortalGateway() {
     return <Navigate to="/dashboard-gateway" replace />;
   }
 
-  // All active users enter the Members' Dashboard by default.
+  // Admins, executives and Year Set Leaders enter the management portal.
+  if (
+    user.roles?.some((role) =>
+      ["admin", "executive", "yearSetLeader", "pro"].includes(role)
+    )
+  ) {
+    return <Navigate to="/dashboard/admin" replace />;
+  }
+
+  // All other active users enter the Members' Dashboard.
   return <Navigate to="/dashboard/member" replace />;
 }
 

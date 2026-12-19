@@ -1,6 +1,9 @@
+
 import React, { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { ChevronDown, LogOut } from "lucide-react";
+import { ChevronDown, LogOut, Repeat } from "lucide-react";
+
+import { useAuth } from "../../../context/AuthContext";
 
 function getInitials(name = "Demo Member") {
   return name
@@ -19,6 +22,13 @@ function MemberProfileDropdown({
 }) {
   const [open, setOpen] = useState(false);
   const containerRef = useRef(null);
+
+  const { user } = useAuth();
+
+  // Roles permitted to access the management portal.
+  const canAccessAdmin = user?.roles?.some((role) =>
+    ["admin", "executive", "yearSetLeader", "pro"].includes(role)
+  );
 
   useEffect(() => {
     if (!open) return;
@@ -49,11 +59,13 @@ function MemberProfileDropdown({
 
   const handleLinkClick = () => {
     setOpen(false);
+
     if (onNavigate) onNavigate();
   };
 
   const handleSignOutClick = () => {
     setOpen(false);
+
     if (onSignOut) {
       onSignOut();
     }
@@ -61,6 +73,7 @@ function MemberProfileDropdown({
 
   return (
     <div ref={containerRef} className="relative">
+      {/* Profile Trigger */}
       <button
         type="button"
         aria-expanded={open}
@@ -88,31 +101,40 @@ function MemberProfileDropdown({
         />
       </button>
 
+      {/* Dropdown */}
       {open && (
         <div
           role="menu"
           className="absolute right-0 mt-2 w-64 rounded-2xl border border-ivory-200 bg-white py-2 shadow-lg z-30"
         >
-          {/* Top Identity Summary */}
+          {/* Identity Summary */}
           <div className="border-b border-ivory-200/80 px-4 py-2.5">
             <p className="text-sm font-semibold text-heritage-950 truncate">
               {memberName}
             </p>
+
             {memberRole && (
-              <p className="text-xs text-ink-muted truncate">{memberRole}</p>
+              <p className="text-xs text-ink-muted truncate">
+                {memberRole}
+              </p>
             )}
           </div>
 
           {/* Primary Menu Links */}
           <div className="py-1.5">
-            <Link
-              to="/dashboard/member"
-              role="menuitem"
-              onClick={handleLinkClick}
-              className="block px-4 py-2.5 text-sm font-medium text-heritage-950 hover:bg-ivory-50 transition-colors"
-            >
-              Member area
-            </Link>
+           
+            {/* Management Area - Authorized Roles Only */}
+            {canAccessAdmin && (
+              <Link
+                to="/dashboard/admin"
+                role="menuitem"
+                onClick={handleLinkClick}
+                className="flex items-center gap-2.5 px-4 py-2.5 text-sm font-medium text-heritage-950 hover:bg-ivory-50 transition-colors"
+              >
+                <Repeat size={16} strokeWidth={1.8} className="text-ink-muted" />
+                <span>Management area</span>
+              </Link>
+            )}
 
             <Link
               to="/dashboard/member/profile"
@@ -133,7 +155,7 @@ function MemberProfileDropdown({
             </Link>
           </div>
 
-          {/* Sign Out Action */}
+          {/* Sign Out */}
           <div className="border-t border-ivory-200/80 pt-1.5">
             <button
               type="button"
@@ -141,7 +163,12 @@ function MemberProfileDropdown({
               onClick={handleSignOutClick}
               className="flex w-full items-center gap-2.5 px-4 py-2.5 text-left text-sm font-medium text-heritage-950 hover:bg-ivory-50 transition-colors cursor-pointer"
             >
-              <LogOut size={16} strokeWidth={1.8} className="text-ink-muted" />
+              <LogOut
+                size={16}
+                strokeWidth={1.8}
+                className="text-ink-muted"
+              />
+
               <span>Sign out</span>
             </button>
           </div>

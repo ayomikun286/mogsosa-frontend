@@ -200,7 +200,7 @@ const verifiedBy = reviewer
 
       <DashboardFeedSection />
 
-      <MemberServicesSection />
+      {/* <MemberServicesSection /> */}
     </div>
   );
 }

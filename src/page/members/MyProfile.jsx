@@ -9,7 +9,11 @@ import DirectoryVisibilityTab from "../../sections/member/DirectoryVisibilityTab
 import AccountVerificationTab from "../../sections/member/AccountVerificationTab";
 import YourDataTab from "../../sections/member/YourDataTab";
 import { useAuth } from "../../context/AuthContext.jsx";
-import { updateMemberProfile } from "../../services/member/profileService.js";
+import {
+    updateMemberProfile,
+    resendMemberVerification,
+} from "../../services/member/profileService.js";
+
 import { updateDirectoryVisibility } from "../../services/member/directoryService.js";
 import { downloadMemberData } from "../../services/member/downloadMemberData.js";
 
@@ -47,6 +51,7 @@ function MyProfile({
         townOrCity: user?.stateOrRegion || "",
         countryOfResidence: user?.country || "",
         profession: user?.profession || "",
+        email: user?.email || "",
         bio: user?.bio || "",
     }), [user]);
 
@@ -64,10 +69,25 @@ function MyProfile({
     const [statusMessage, setStatusMessage] = useState("");
     const [errorMessage, setErrorMessage] = useState("");
 
+    const [sendingVerification, setSendingVerification] = useState(false);
+    const [verificationMessage, setVerificationMessage] = useState("");
+    const [verificationError, setVerificationError] = useState("");
+    const [resendCooldown, setResendCooldown] = useState(0);
+
     useEffect(() => {
         setForm(initialProfile);
         setSavedValues(initialProfile);
     }, [initialProfile]);
+
+    useEffect(() => {
+    if (resendCooldown <= 0) return;
+
+    const timer = setInterval(() => {
+        setResendCooldown((prev) => Math.max(0, prev - 1));
+    }, 1000);
+
+    return () => clearInterval(timer);
+}, [resendCooldown]);
 
     const isDirty = useMemo(() => {
         return JSON.stringify(form) !== JSON.stringify(savedValues);
@@ -98,22 +118,27 @@ function MyProfile({
             return;
         }
 
+        if (!form.email.trim()) {
+            setErrorMessage("Email address is required.");
+            return;
+        }
+
         try {
             setSaving(true);
             setErrorMessage("");
             setStatusMessage("");
 
             const profileData = {
-                firstName: form.firstName,
-                lastName: form.lastName,
-                otherNames: form.otherNames,
+                firstName: form.firstName.trim(),
+                lastName: form.lastName.trim(),
+                otherNames: form.otherNames.trim(),
+                email: form.email.trim(),
                 phone: form.phoneNumber,
                 country: form.countryOfResidence,
                 stateOrRegion: form.townOrCity,
                 profession: form.profession,
                 bio: form.bio,
             };
-
             await updateMemberProfile(profileData);
 
             await checkAuth();
@@ -129,6 +154,31 @@ function MyProfile({
         }
     };
 
+
+
+   const handleResendVerification = async () => {
+    if (sendingVerification || resendCooldown > 0) return;
+
+    try {
+        setSendingVerification(true);
+        setVerificationMessage("");
+        setVerificationError("");
+
+        const result = await resendMemberVerification();
+
+        setVerificationMessage(
+            result.message || "Verification email sent. Please check your inbox."
+        );
+
+        setResendCooldown(60);
+    } catch (error) {
+        setVerificationError(
+            error.message || "Unable to send verification email."
+        );
+    } finally {
+        setSendingVerification(false);
+    }
+};
 
     const setName = user?.yearSetId?.name || "Year Set not available";
 
@@ -245,6 +295,28 @@ function MyProfile({
                             onChange={handleFieldChange("otherNames")}
                             className="w-full rounded-xl border border-ivory-300 bg-white px-4 py-2.5 text-sm text-heritage-950 focus:border-heritage-800 focus:outline-none"
                         />
+                    </div>
+                    {/* Email Address */}
+                    <div className="space-y-2">
+                        <label
+                            htmlFor="profile-email"
+                            className="block text-sm font-semibold text-heritage-950"
+                        >
+                            Email address <span className="text-heritage-800">*</span>
+                        </label>
+
+                        <input
+                            id="profile-email"
+                            type="email"
+                            required
+                            value={form.email}
+                            onChange={handleFieldChange("email")}
+                            className="w-full rounded-xl border border-ivory-300 bg-white px-4 py-2.5 text-sm text-heritage-950 focus:border-heritage-800 focus:outline-none"
+                        />
+
+                        <p className="text-xs text-ink-muted">
+                            If you change your email address, you will need to verify the new address.
+                        </p>
                     </div>
 
                     {/* Phone Number */}
@@ -414,43 +486,45 @@ function MyProfile({
 
             {/* Tab 3: Account and Verification */}
             {activeTab === "account" && (
-                <AccountVerificationTab
-                    isVerified={user?.status === "active" && user?.emailVerified}
-                    statusLabel={
-                        user?.status === "active"
-                            ? "Verified member"
-                            : user?.status || "Not verified"
-                    }
-                    membershipNumber={user?.alumniId || "Not assigned"}
-                    graduatingSet={setName}
-                    verifiedOn={
-                        user?.approval?.reviewedAt
-                            ? new Date(user.approval.reviewedAt).toLocaleDateString(
-                                "en-GB",
-                                {
-                                    day: "numeric",
-                                    month: "long",
-                                    year: "numeric",
-                                }
-                            )
-                            : "Not available"
-                    }
-                    verifiedBy={
-                        user?.approval?.reviewedBy
-                            ? `${user.approval.reviewedBy.firstName || ""} ${user.approval.reviewedBy.lastName || ""
-                                }`.trim() +
-                            (user.approval.reviewedBy.roles?.includes("yearSetLeader")
-                                ? " — Year Set Leader"
-                                : user.approval.reviewedBy.roles?.includes("admin")
-                                    ? " — Admin"
-                                    : "")
-                            : "Not available"
-                    }
-                    responsibilities="Verified alumni member"
-                    onGoToYourData={() => setActiveTab("data")}
-                />
-            )}
-
+  <AccountVerificationTab
+    isVerified={user?.status === "active"}
+    statusLabel={
+      user?.status === "active"
+        ? "Active member"
+        : user?.status || "Not verified"
+    }
+    email={user?.email || ""}
+    emailVerified={user?.emailVerified}
+    sendingVerification={sendingVerification}
+    verificationMessage={verificationMessage}
+    verificationError={verificationError}
+    onResendVerification={handleResendVerification}
+    membershipNumber={user?.alumniId || "Not assigned"}
+    graduatingSet={setName}
+    verifiedOn={
+      user?.approval?.reviewedAt
+        ? new Date(user.approval.reviewedAt).toLocaleDateString("en-GB", {
+            day: "numeric",
+            month: "long",
+            year: "numeric",
+          })
+        : "Not available"
+    }
+    resendCooldown={resendCooldown}
+    verifiedBy={
+      user?.approval?.reviewedBy
+        ? `${user.approval.reviewedBy.firstName || ""} ${
+            user.approval.reviewedBy.lastName || ""
+          }`.trim() +
+          (user.approval.reviewedBy.roles?.includes("yearSetLeader")
+            ? " — Year Set Leader"
+            : user.approval.reviewedBy.roles?.includes("admin")
+              ? " — Admin"
+              : "")
+        : "Not available"
+    }
+  />
+)}
 
 
             {/* Tab 4: Your Data */}
