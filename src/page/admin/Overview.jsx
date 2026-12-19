@@ -12,8 +12,8 @@ import {
   BarChart2,
   ArrowRight,
 } from "lucide-react";
+
 import { useAuth } from "../../context/AuthContext.jsx";
-import YourAreasSection from "../../sections/admin/YourAreasSection";
 import { getAdminOverview } from "../../services/admin/adminOverviewService.js";
 
 const STAT_CARDS = [
@@ -74,6 +74,22 @@ const WAITING_FOR_YOU = [
   },
 ];
 
+const PRO_RESPONSIBILITIES = [
+  {
+    label: "Manage announcements",
+    description:
+      "Review, publish and manage association and Class Set announcements.",
+    to: "/dashboard/admin/announcement",
+    icon: Megaphone,
+  },
+  {
+    label: "Manage events",
+    description:
+      "Create and manage association and Class Set events.",
+    to: "/dashboard/admin/events",
+    icon: Calendar,
+  },
+];
 
 function AdminOverview() {
   const { user } = useAuth();
@@ -89,6 +105,16 @@ function AdminOverview() {
   const isPro = userRoles.includes("pro");
   const isYearSetLeader = userRoles.includes("yearSetLeader");
 
+  // Role-based dashboard visibility
+  const canSeeWaitingForYou =
+    isAdmin || isExecutive || isYearSetLeader;
+
+  const showRecentActivity =
+    (isAdmin || isExecutive) && !isPro && !isYearSetLeader;
+
+  const showStats = showRecentActivity;
+
+  // Dashboard heading
   const dashboardTitle = isAdmin
     ? "Administration"
     : isExecutive
@@ -109,8 +135,7 @@ function AdminOverview() {
           ? "Class Set Management"
           : "Dashboard";
 
-  const isYearSetScope = overview?.scope === "yearSet";
-
+  // Dashboard responsibilities
   const responsibilities = isAdmin
     ? "Association-wide administration"
     : isExecutive
@@ -118,11 +143,10 @@ function AdminOverview() {
       : isPro
         ? "Public Relations and announcement management"
         : isYearSetLeader
-          ? `Class Set Leader · ${overview?.yearSet?.name || "Your Class Set"}`
+          ? `Class Set Leader · ${
+              overview?.yearSet?.name || "Your Class Set"
+            }`
           : "Member responsibilities";
-
-  const showRecentActivity =
-    (isAdmin || isExecutive) && !isPro && !isYearSetLeader;
 
   useEffect(() => {
     const fetchOverview = async () => {
@@ -133,7 +157,9 @@ function AdminOverview() {
         const data = await getAdminOverview();
         setOverview(data);
       } catch (error) {
-        setError(error.message || "Unable to load dashboard overview.");
+        setError(
+          error.message || "Unable to load dashboard overview."
+        );
       } finally {
         setLoading(false);
       }
@@ -143,8 +169,6 @@ function AdminOverview() {
   }, []);
 
   const stats = overview?.stats;
-
-
 
   return (
     <div className="space-y-6">
@@ -177,10 +201,8 @@ function AdminOverview() {
         </div>
       )}
 
-      {/* Summary Stat Cards */}
-
-      {showRecentActivity && (
-
+      {/* Summary Statistics: Admin and Executive only */}
+      {showStats && (
         <section
           aria-label="Key figures"
           className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4"
@@ -208,7 +230,9 @@ function AdminOverview() {
 
                 <div className="space-y-2.5">
                   <p className="font-heading text-3xl sm:text-4xl font-semibold text-heritage-950">
-                    {loading ? "—" : (stats?.[stat.key] ?? 0).toLocaleString()}
+                    {loading
+                      ? "—"
+                      : (stats?.[stat.key] ?? 0).toLocaleString()}
                   </p>
                 </div>
               </Link>
@@ -217,34 +241,96 @@ function AdminOverview() {
         </section>
       )}
 
+      {/* Dashboard Responsibility Cards */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
 
-      {/* Lower Two-Column Cards */}
-      <div className={`grid grid-cols-1 ${showRecentActivity ? "lg:grid-cols-2" : ""} gap-6 items-start`}>
-        {/* Waiting for you */}
-        <section
-          aria-labelledby="waiting-for-you-heading"
-          className="rounded-2xl border border-ivory-200/90 bg-white p-5 sm:p-6 shadow-2xs space-y-4"
-        >
-          <div className="flex items-baseline justify-between gap-2">
-            <h2
-              id="waiting-for-you-heading"
-              className="font-heading text-xl font-semibold tracking-tight text-heritage-950"
-            >
-              Waiting for you
-            </h2>
+        {/* Waiting for You: Admin, Executive and Year Set Leader */}
+        {canSeeWaitingForYou && (
+          <section
+            aria-labelledby="waiting-for-you-heading"
+            className="rounded-2xl border border-ivory-200/90 bg-white p-5 sm:p-6 shadow-2xs space-y-4"
+          >
+            <div className="flex items-baseline justify-between gap-2">
+              <h2
+                id="waiting-for-you-heading"
+                className="font-heading text-xl font-semibold tracking-tight text-heritage-950"
+              >
+                Waiting for you
+              </h2>
 
-            <Link
-              to="/dashboard/admin/verification"
-              className="text-xs sm:text-sm font-semibold text-heritage-800 hover:underline underline-offset-4"
-            >
-              Open queue
-            </Link>
-          </div>
+              <Link
+                to="/dashboard/admin/verification"
+                className="text-xs sm:text-sm font-semibold text-heritage-800 hover:underline underline-offset-4"
+              >
+                Open queue
+              </Link>
+            </div>
 
-          <div className="divide-y divide-ivory-200/80">
-            {WAITING_FOR_YOU
-              .filter((item) => item.label !== "Open reports" || isExecutive)
-              .map((item) => {
+            <div className="divide-y divide-ivory-200/80">
+              {WAITING_FOR_YOU
+                .filter(
+                  (item) =>
+                    item.label !== "Open reports" || isExecutive
+                )
+                .map((item) => {
+                  const Icon = item.icon;
+
+                  return (
+                    <Link
+                      key={item.to}
+                      to={item.to}
+                      className="group flex items-center justify-between gap-3 py-3.5 first:pt-0 last:pb-0"
+                    >
+                      <div className="flex items-start gap-3 min-w-0">
+                        <Icon
+                          size={18}
+                          strokeWidth={1.8}
+                          className="mt-0.5 shrink-0 text-heritage-800"
+                        />
+
+                        <div className="min-w-0 space-y-0.5">
+                          <p className="text-sm font-semibold text-heritage-950 group-hover:text-heritage-800 transition-colors">
+                            {item.label}
+                          </p>
+
+                          <p className="text-xs text-ink-muted">
+                            {item.description}
+                          </p>
+                        </div>
+                      </div>
+
+                      <ArrowRight
+                        size={16}
+                        className="shrink-0 text-ink-muted group-hover:text-heritage-800 transition-colors"
+                      />
+                    </Link>
+                  );
+                })}
+            </div>
+          </section>
+        )}
+
+        {/* PRO Responsibilities: PRO only */}
+        {isPro && (
+          <section
+            aria-labelledby="pro-responsibilities-heading"
+            className="rounded-2xl border border-ivory-200/90 bg-white p-5 sm:p-6 shadow-2xs space-y-4"
+          >
+            <div className="flex items-baseline justify-between gap-2">
+              <h2
+                id="pro-responsibilities-heading"
+                className="font-heading text-xl font-semibold tracking-tight text-heritage-950"
+              >
+                Public Relations
+              </h2>
+
+              <span className="text-xs sm:text-sm font-semibold text-heritage-800">
+                PRO
+              </span>
+            </div>
+
+            <div className="divide-y divide-ivory-200/80">
+              {PRO_RESPONSIBILITIES.map((item) => {
                 const Icon = item.icon;
 
                 return (
@@ -278,8 +364,9 @@ function AdminOverview() {
                   </Link>
                 );
               })}
-          </div>
-        </section>
+            </div>
+          </section>
+        )}
 
         {/* Recent Activity: Admin and Executive only */}
         {showRecentActivity && (
@@ -312,8 +399,6 @@ function AdminOverview() {
           </section>
         )}
       </div>
-
-      {/* <YourAreasSection /> */}
     </div>
   );
 }

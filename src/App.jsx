@@ -86,15 +86,16 @@ function App() {
                 <Route path="/dashboard/admin" element={<AdminLayout />}>
 
                     <Route index element={<Overview />} />
-                    <Route path="verification" element={<VerificationQueue />} />
-                    <Route path="members" element={<MembersPage />} />
-                    <Route path="class-sets" element={<GraduatingSetsPage />} />
-                    <Route path="approvers" element={<AwaitingExecutiveApproval />} />
-                    <Route path="role" element={<RolesAndAccess />} />
-                    <Route path="announcement" element={<AnnouncementsPage />} />
-                    {/* <Route path="documents" element={<Documents />} /> */}
+                        <Route path="verification" element={<VerificationQueue />} />
+                        <Route path="members" element={<MembersPage />} />
+                        <Route path="class-sets" element={<GraduatingSetsPage />} />
+                        <Route path="approvers" element={<AwaitingExecutiveApproval />} />
+                        <Route path="role" element={<RolesAndAccess />} />
+                        <Route path="announcement" element={<AnnouncementsPage />} />
+                       
+                        {/* <Route path="documents" element={<Documents />} /> */}
 
-{/* 
+                        {/* 
                     <Route path="settings" element={<AccountSettings />} /> */}
 
 

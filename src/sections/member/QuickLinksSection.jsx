@@ -19,7 +19,7 @@ const DEFAULT_QUICK_LINKS = [
   {
     id: "find-classmates",
     label: "Find classmates",
-    to: "/dashboard/member/classmates",
+    to: "/dashboard/member/directory",
     icon: Users,
   },
   {
@@ -40,12 +40,7 @@ const DEFAULT_QUICK_LINKS = [
     to: "/news",
     icon: Newspaper,
   },
-  {
-    id: "verification-status",
-    label: "Verification status",
-    to: "/pending-verification",
-    icon: BadgeCheck,
-  },
+
 ];
 
 function QuickLinksSection({

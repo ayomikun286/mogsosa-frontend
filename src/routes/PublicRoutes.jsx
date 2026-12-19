@@ -18,12 +18,13 @@ import NewsDetailPage from "../page/public/NewsDetailPage.jsx";
 import Events from "../page/public/Events.jsx";
 import EventDetailPage from "../page/public/EventDetailPage.jsx";
 import Announcements from "../page/public/Announcements.jsx";
+import AnnouncementDetails from "../page/public/AnnouncementDetails.jsx";
 function PublicRoutes() {
     return (
         <Routes>
             <Route index element={<Home />} />
 
-            
+
             {/* Future public pages */}
             <Route path="about" element={<About />} />
             <Route path="history" element={<History />} />
@@ -48,12 +49,16 @@ function PublicRoutes() {
             <Route path="/events/:slug" element={<EventDetailPage />} />
 
             <Route path="announcements" element={<Announcements />} />
+            <Route
+                path="/announcements/:slug"
+                element={<AnnouncementDetails />}
+            />
 
-             {/* <Route path="announcements" element={<Announcements />} /> */}
-              {/* <Route path="announcements" element={<Announcements />} /> */}
-               {/* <Route path="announcements" element={<Announcements />} /> */}
+            {/* <Route path="announcements" element={<Announcements />} /> */}
+            {/* <Route path="announcements" element={<Announcements />} /> */}
+            {/* <Route path="announcements" element={<Announcements />} /> */}
 
-               <Route path="*" element={<NotFoundPage />} />
+            <Route path="*" element={<NotFoundPage />} />
         </Routes>
     );
 }

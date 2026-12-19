@@ -1,36 +1,125 @@
-import { useMemo, useState } from "react";
+
+import { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import {
   Search,
   Megaphone,
   Circle,
   AlertTriangle,
   XCircle,
-  FlaskConical,
   Link2,
   MessageCircle,
   Mail,
   Share2,
   Check,
 } from "lucide-react";
+
 import Container from "../../components/public/layout/Container.jsx";
+
 import {
   ANNOUNCEMENT_CATEGORIES,
   ANNOUNCEMENT_PRIORITIES,
-  ANNOUNCEMENTS_LIST,
 } from "../../data/announcementsData.js";
+
+import { getPublicAnnouncements } from "../../services/Announcement/announcementService.js";
 
 const PREVIEW_CHAR_LIMIT = 270;
 
-function getTruncatedPreview(text = "", limit = PREVIEW_CHAR_LIMIT) {
-  if (text.length <= limit) {
-    return { text, isTruncated: false };
-  }
-  const sliced = text.slice(0, limit);
-  const lastSpace = sliced.lastIndexOf(" ");
-  const cleanCut = lastSpace > 0 ? sliced.slice(0, lastSpace) : sliced;
-  return { text: `${cleanCut}...`, isTruncated: true };
+const CATEGORY_MAP = {
+  general_news: {
+    id: "general-news",
+    label: "General News",
+  },
+  class_set_updates: {
+    id: "class-set-updates",
+    label: "Class Set Updates",
+  },
+  meetings_events: {
+    id: "meetings-events",
+    label: "Meetings & Events",
+  },
+  welfare_information: {
+    id: "welfare-information",
+    label: "Welfare Information",
+  },
+  school_development: {
+    id: "school-development",
+    label: "School Development",
+  },
+  heritage_history: {
+    id: "heritage-history",
+    label: "Heritage & History",
+  },
+};
+
+const PRIORITY_LABELS = {
+  urgent: "Urgent",
+  important: "Important",
+  general: "General",
+};
+
+// Format API announcement for the UI
+function formatAnnouncement(announcement) {
+  const category =
+    CATEGORY_MAP[announcement.category] || {
+      id: announcement.category,
+      label:
+        announcement.category?.replaceAll("_", " ") ||
+        "Announcement",
+    };
+
+  const dateValue =
+    announcement.publishedAt || announcement.createdAt;
+
+  return {
+    id: announcement._id,
+    slug: announcement.slug || "",
+    priority: announcement.priority || "general",
+
+    priorityLabel:
+      PRIORITY_LABELS[announcement.priority] || "General",
+
+    categoryId: category.id,
+    categoryLabel: category.label,
+
+    date: dateValue
+      ? new Date(dateValue).toLocaleDateString("en-GB", {
+          day: "numeric",
+          month: "long",
+          year: "numeric",
+        })
+      : "",
+
+    title: announcement.title || "",
+    content: announcement.content || announcement.summary || "",
+  };
 }
 
+// Truncate announcement preview
+function getTruncatedPreview(
+  text = "",
+  limit = PREVIEW_CHAR_LIMIT
+) {
+  if (text.length <= limit) {
+    return {
+      text,
+      isTruncated: false,
+    };
+  }
+
+  const sliced = text.slice(0, limit);
+  const lastSpace = sliced.lastIndexOf(" ");
+
+  const cleanCut =
+    lastSpace > 0 ? sliced.slice(0, lastSpace) : sliced;
+
+  return {
+    text: `${cleanCut}...`,
+    isTruncated: true,
+  };
+}
+
+// Priority badge
 function PriorityBadge({ priority, label }) {
   if (priority === "urgent") {
     return (
@@ -59,26 +148,59 @@ function PriorityBadge({ priority, label }) {
 }
 
 function AnnouncementsSection({
-  announcements = ANNOUNCEMENTS_LIST,
   categories = ANNOUNCEMENT_CATEGORIES,
   priorities = ANNOUNCEMENT_PRIORITIES,
   previewLimit = PREVIEW_CHAR_LIMIT,
 }) {
+  const [announcements, setAnnouncements] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [selectedPriority, setSelectedPriority] = useState("all");
-  const [expandedIds, setExpandedIds] = useState({});
   const [copiedId, setCopiedId] = useState(null);
 
+  // Fetch public announcements
+  useEffect(() => {
+    const fetchAnnouncements = async () => {
+      try {
+        setLoading(true);
+        setError("");
+
+        const response = await getPublicAnnouncements();
+
+        const formattedAnnouncements = (
+          response.announcements || []
+        ).map(formatAnnouncement);
+
+        setAnnouncements(formattedAnnouncements);
+      } catch (error) {
+        console.error("Public announcements error:", error);
+
+        setError(
+          error.message || "Unable to load announcements."
+        );
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchAnnouncements();
+  }, []);
+
+  // Filter announcements
   const filteredAnnouncements = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
 
     return announcements.filter((item) => {
       const matchesCategory =
-        selectedCategory === "all" || item.categoryId === selectedCategory;
+        selectedCategory === "all" ||
+        item.categoryId === selectedCategory;
 
       const matchesPriority =
-        selectedPriority === "all" || item.priority === selectedPriority;
+        selectedPriority === "all" ||
+        item.priority === selectedPriority;
 
       const matchesSearch =
         !query ||
@@ -86,40 +208,59 @@ function AnnouncementsSection({
         item.content.toLowerCase().includes(query) ||
         item.categoryLabel.toLowerCase().includes(query);
 
-      return matchesCategory && matchesPriority && matchesSearch;
+      return (
+        matchesCategory &&
+        matchesPriority &&
+        matchesSearch
+      );
     });
-  }, [announcements, searchQuery, selectedCategory, selectedPriority]);
+  }, [
+    announcements,
+    searchQuery,
+    selectedCategory,
+    selectedPriority,
+  ]);
 
-  const toggleExpand = (id) => {
-    setExpandedIds((prev) => ({
-      ...prev,
-      [id]: !prev[id],
-    }));
-  };
-
+  // Generate announcement details URL
   const getAnnouncementUrl = (item) => {
+    if (!item.slug) return "";
+
+    const path = `/announcements/${encodeURIComponent(item.slug)}`;
+
     if (typeof window === "undefined") {
-      return `https://mogsosa.org/announcements#${item.id}`;
+      return `https://mogsosa.org${path}`;
     }
-    const baseUrl = window.location.href.split("#")[0];
-    return `${baseUrl}#${item.id}`;
+
+    return `${window.location.origin}${path}`;
   };
 
+  // Copy announcement link
   const handleCopyLink = async (item) => {
     const url = getAnnouncementUrl(item);
+
+    if (!url) return;
+
     try {
       if (navigator.clipboard?.writeText) {
         await navigator.clipboard.writeText(url);
+
         setCopiedId(item.id);
-        setTimeout(() => setCopiedId(null), 2000);
+
+        setTimeout(() => {
+          setCopiedId(null);
+        }, 2000);
       }
-    } catch {
-      // Ignore clipboard failures
+    } catch (error) {
+      console.error("Unable to copy announcement link:", error);
     }
   };
 
+  // Native share
   const handleNativeShare = async (item) => {
     const url = getAnnouncementUrl(item);
+
+    if (!url) return;
+
     try {
       if (navigator.share) {
         await navigator.share({
@@ -130,8 +271,11 @@ function AnnouncementsSection({
       } else {
         await handleCopyLink(item);
       }
-    } catch {
+    } catch (error) {
       // Ignore user cancellation
+      if (error.name !== "AbortError") {
+        console.error("Announcement sharing error:", error);
+      }
     }
   };
 
@@ -144,15 +288,18 @@ function AnnouncementsSection({
     <section className="py-12 lg:px-12 sm:py-16 bg-ivory-50">
       <Container size="wide">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
-          {/* Left Sidebar (3 cols): Search, Category & Priority Filters */}
+
+          {/* Filters */}
           <aside className="lg:col-span-3 space-y-6">
-            {/* Search Box */}
+
+            {/* Search */}
             <div className="relative">
               <Search
                 size={16}
                 strokeWidth={2}
                 className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-muted"
               />
+
               <input
                 type="text"
                 value={searchQuery}
@@ -163,23 +310,28 @@ function AnnouncementsSection({
               />
             </div>
 
-            {/* Category Filter Group */}
+            {/* Category filter */}
             <div className="space-y-3">
               <h2 className="text-sm font-semibold text-heritage-950">
                 Category
               </h2>
+
               <div
                 role="group"
                 aria-label="Filter announcements by category"
                 className="flex flex-wrap lg:flex-col items-start gap-2.5"
               >
                 {categories.map((cat) => {
-                  const isActive = selectedCategory === cat.id;
+                  const isActive =
+                    selectedCategory === cat.id;
+
                   return (
                     <button
                       key={cat.id}
                       type="button"
-                      onClick={() => setSelectedCategory(cat.id)}
+                      onClick={() =>
+                        setSelectedCategory(cat.id)
+                      }
                       aria-pressed={isActive}
                       className={`rounded-full px-4 py-2 text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
                         isActive
@@ -194,23 +346,28 @@ function AnnouncementsSection({
               </div>
             </div>
 
-            {/* Priority Filter Group */}
+            {/* Priority filter */}
             <div className="space-y-3">
               <h2 className="text-sm font-semibold text-heritage-950">
                 Priority
               </h2>
+
               <div
                 role="group"
                 aria-label="Filter announcements by priority"
                 className="flex flex-wrap lg:flex-col items-start gap-2.5"
               >
                 {priorities.map((prio) => {
-                  const isActive = selectedPriority === prio.id;
+                  const isActive =
+                    selectedPriority === prio.id;
+
                   return (
                     <button
                       key={prio.id}
                       type="button"
-                      onClick={() => setSelectedPriority(prio.id)}
+                      onClick={() =>
+                        setSelectedPriority(prio.id)
+                      }
                       aria-pressed={isActive}
                       className={`rounded-full px-4 py-2 text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
                         isActive
@@ -226,165 +383,251 @@ function AnnouncementsSection({
             </div>
           </aside>
 
-          {/* Right Feed (9 cols): Count + Stacked Announcement Cards */}
+          {/* Announcement list */}
           <div className="lg:col-span-9 space-y-5">
-            <p className="text-xs sm:text-sm text-ink-muted">{countLabel}</p>
 
-            {filteredAnnouncements.length > 0 ? (
-              <div className="space-y-5">
-                {filteredAnnouncements.map((item) => {
-                  const isHighlighted =
-                    item.priority === "important" || item.priority === "urgent";
-                  const isExpanded = Boolean(expandedIds[item.id]);
-                  const { text: previewText, isTruncated } =
-                    getTruncatedPreview(item.content, previewLimit);
+            {loading ? (
+              <div className="rounded-2xl border border-ivory-300 bg-white p-10 text-center">
+                <p className="text-sm text-ink-muted">
+                  Loading announcements...
+                </p>
+              </div>
+            ) : error ? (
+              <div className="rounded-2xl border border-rose-200 bg-white p-10 text-center space-y-2">
+                <p className="font-heading text-lg font-semibold text-heritage-950">
+                  Unable to load announcements
+                </p>
 
-                  const shareUrl = getAnnouncementUrl(item);
-                  const whatsappHref = `https://wa.me/?text=${encodeURIComponent(
-                    `${item.title}\n${shareUrl}`
-                  )}`;
-                  const emailHref = `mailto:?subject=${encodeURIComponent(
-                    item.title
-                  )}&body=${encodeURIComponent(`${item.content}\n\n${shareUrl}`)}`;
-
-                  return (
-                    <article
-                      id={item.id}
-                      key={item.id}
-                      className={`rounded-2xl border border-ivory-300/80 bg-white p-6 sm:p-7 shadow-2xs flex items-start gap-4 sm:gap-5 ${
-                        isHighlighted
-                          ? "border-l-4 border-l-heritage-800"
-                          : ""
-                      }`}
-                    >
-                      {/* Left Circular Megaphone Icon */}
-                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#fbf1f0] text-heritage-800">
-                        <Megaphone size={18} strokeWidth={1.9} />
-                      </div>
-
-                      {/* Right Content Column */}
-                      <div className="min-w-0 flex-1 space-y-3">
-                        {/* Priority · Category · Date · Demo Row */}
-                        <div className="flex flex-wrap items-center gap-2 text-xs sm:text-sm">
-                          <PriorityBadge
-                            priority={item.priority}
-                            label={item.priorityLabel}
-                          />
-
-                          <span className="font-semibold text-heritage-950">
-                            {item.categoryLabel}
-                          </span>
-
-                          <span className="text-ink-muted/60">·</span>
-
-                          <span className="text-ink-muted">{item.date}</span>
-
-                          {item.isDemo && (
-                            <span className="inline-flex items-center gap-1 rounded-full border border-sky-200 bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-800">
-                              <FlaskConical size={11} strokeWidth={2} />
-                              <span>Demo</span>
-                            </span>
-                          )}
-                        </div>
-
-                        {/* Announcement Title */}
-                        <h3 className="font-heading text-xl sm:text-2xl font-semibold text-heritage-950 leading-snug">
-                          {item.title}
-                        </h3>
-
-                        {/* Announcement Content (Truncated or Full) */}
-                        <p className="text-sm sm:text-base leading-relaxed text-ink-muted">
-                          {isExpanded || !isTruncated
-                            ? item.content
-                            : previewText}
-                        </p>
-
-                        {/* Inline "Read the full announcement" / "Show less" Toggle */}
-                        {isTruncated && (
-                          <div className="pt-0.5">
-                            <button
-                              type="button"
-                              onClick={() => toggleExpand(item.id)}
-                              aria-expanded={isExpanded}
-                              className={`text-sm font-semibold text-heritage-800 transition-colors hover:text-heritage-950 cursor-pointer ${
-                                isExpanded
-                                  ? "no-underline"
-                                  : "underline underline-offset-4"
-                              }`}
-                            >
-                              {isExpanded
-                                ? "Show less"
-                                : "Read the full announcement"}
-                            </button>
-                          </div>
-                        )}
-
-                        {/* Bottom Share Toolbar */}
-                        <div className="flex flex-wrap items-center gap-2 sm:gap-3 pt-1 text-xs sm:text-sm font-semibold text-heritage-950">
-                          <button
-                            type="button"
-                            onClick={() => handleCopyLink(item)}
-                            className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 transition-colors hover:bg-ivory-100 hover:text-heritage-800 cursor-pointer"
-                          >
-                            {copiedId === item.id ? (
-                              <>
-                                <Check
-                                  size={14}
-                                  strokeWidth={2}
-                                  className="text-emerald-700"
-                                />
-                                <span className="text-emerald-800">Copied</span>
-                              </>
-                            ) : (
-                              <>
-                                <Link2 size={14} strokeWidth={2} />
-                                <span>Copy link</span>
-                              </>
-                            )}
-                          </button>
-
-                          <a
-                            href={whatsappHref}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 transition-colors hover:bg-[#f2ede2] hover:text-heritage-800"
-                          >
-                            <MessageCircle size={14} strokeWidth={2} />
-                            <span>WhatsApp</span>
-                          </a>
-
-                          <a
-                            href={emailHref}
-                            className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 transition-colors hover:bg-ivory-100 hover:text-heritage-800"
-                          >
-                            <Mail size={14} strokeWidth={2} />
-                            <span>Email</span>
-                          </a>
-
-                          <button
-                            type="button"
-                            onClick={() => handleNativeShare(item)}
-                            className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 transition-colors hover:bg-ivory-100 hover:text-heritage-800 cursor-pointer"
-                          >
-                            <Share2 size={14} strokeWidth={2} />
-                            <span>Share</span>
-                          </button>
-                        </div>
-                      </div>
-                    </article>
-                  );
-                })}
+                <p className="text-sm text-ink-muted">
+                  {error}
+                </p>
               </div>
             ) : (
-              <div className="rounded-2xl border border-dashed border-ivory-300 bg-white p-10 text-center space-y-2">
-                <p className="font-heading text-lg font-semibold text-heritage-950">
-                  No announcements match your filters
+              <>
+                <p className="text-xs sm:text-sm text-ink-muted">
+                  {countLabel}
                 </p>
-                <p className="text-sm text-ink-muted">
-                  Try clearing your search or selecting All under Category and
-                  Priority.
-                </p>
-              </div>
+
+                {filteredAnnouncements.length > 0 ? (
+                  <div className="space-y-5">
+                    {filteredAnnouncements.map((item) => {
+                      const isHighlighted =
+                        item.priority === "important" ||
+                        item.priority === "urgent";
+
+                      const {
+                        text: previewText,
+                        isTruncated,
+                      } = getTruncatedPreview(
+                        item.content,
+                        previewLimit
+                      );
+
+                      const shareUrl =
+                        getAnnouncementUrl(item);
+
+                      const whatsappHref = shareUrl
+                        ? `https://wa.me/?text=${encodeURIComponent(
+                            `${item.title}\n${shareUrl}`
+                          )}`
+                        : "#";
+
+                      const emailHref = shareUrl
+                        ? `mailto:?subject=${encodeURIComponent(
+                            item.title
+                          )}&body=${encodeURIComponent(
+                            `${item.content}\n\n${shareUrl}`
+                          )}`
+                        : "#";
+
+                      return (
+                        <article
+                          id={item.id}
+                          key={item.id}
+                          className={`rounded-2xl border border-ivory-300/80 bg-white p-6 sm:p-7 shadow-2xs flex items-start gap-4 sm:gap-5 ${
+                            isHighlighted
+                              ? "border-l-4 border-l-heritage-800"
+                              : ""
+                          }`}
+                        >
+                          {/* Icon */}
+                          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#fbf1f0] text-heritage-800">
+                            <Megaphone
+                              size={18}
+                              strokeWidth={1.9}
+                            />
+                          </div>
+
+                          {/* Content */}
+                          <div className="min-w-0 flex-1 space-y-3">
+
+                            {/* Meta information */}
+                            <div className="flex flex-wrap items-center gap-2 text-xs sm:text-sm">
+                              <PriorityBadge
+                                priority={item.priority}
+                                label={item.priorityLabel}
+                              />
+
+                              <span className="font-semibold text-heritage-950">
+                                {item.categoryLabel}
+                              </span>
+
+                              <span className="text-ink-muted/60">
+                                ·
+                              </span>
+
+                              <span className="text-ink-muted">
+                                {item.date}
+                              </span>
+                            </div>
+
+                            {/* Clickable title */}
+                            <h3 className="font-heading text-xl sm:text-2xl font-semibold text-heritage-950 leading-snug">
+                              {item.slug ? (
+                                <Link
+                                  to={`/announcements/${encodeURIComponent(
+                                    item.slug
+                                  )}`}
+                                  className="transition-colors hover:text-heritage-800"
+                                >
+                                  {item.title}
+                                </Link>
+                              ) : (
+                                item.title
+                              )}
+                            </h3>
+
+                            {/* Preview */}
+                            <p className="text-sm sm:text-base leading-relaxed text-ink-muted">
+                              {isTruncated
+                                ? previewText
+                                : item.content}
+                            </p>
+
+                            {/* Read full announcement */}
+                            {isTruncated && item.slug && (
+                              <div className="pt-0.5">
+                                <Link
+                                  to={`/announcements/${encodeURIComponent(
+                                    item.slug
+                                  )}`}
+                                  className="text-sm font-semibold text-heritage-800 underline underline-offset-4 transition-colors hover:text-heritage-950"
+                                >
+                                  Read the full announcement
+                                </Link>
+                              </div>
+                            )}
+
+                            {/* Share actions */}
+                            <div className="flex flex-wrap items-center gap-2 sm:gap-3 pt-1 text-xs sm:text-sm font-semibold text-heritage-950">
+
+                              {/* Copy link */}
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleCopyLink(item)
+                                }
+                                disabled={!item.slug}
+                                className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 transition-colors hover:bg-ivory-100 hover:text-heritage-800 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                              >
+                                {copiedId === item.id ? (
+                                  <>
+                                    <Check
+                                      size={14}
+                                      strokeWidth={2}
+                                      className="text-emerald-700"
+                                    />
+
+                                    <span className="text-emerald-800">
+                                      Copied
+                                    </span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <Link2
+                                      size={14}
+                                      strokeWidth={2}
+                                    />
+
+                                    <span>Copy link</span>
+                                  </>
+                                )}
+                              </button>
+
+                              {/* WhatsApp */}
+                              <a
+                                href={whatsappHref}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                aria-disabled={!item.slug}
+                                onClick={(e) => {
+                                  if (!item.slug) {
+                                    e.preventDefault();
+                                  }
+                                }}
+                                className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 transition-colors hover:bg-[#f2ede2] hover:text-heritage-800"
+                              >
+                                <MessageCircle
+                                  size={14}
+                                  strokeWidth={2}
+                                />
+
+                                <span>WhatsApp</span>
+                              </a>
+
+                              {/* Email */}
+                              <a
+                                href={emailHref}
+                                aria-disabled={!item.slug}
+                                onClick={(e) => {
+                                  if (!item.slug) {
+                                    e.preventDefault();
+                                  }
+                                }}
+                                className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 transition-colors hover:bg-ivory-100 hover:text-heritage-800"
+                              >
+                                <Mail
+                                  size={14}
+                                  strokeWidth={2}
+                                />
+
+                                <span>Email</span>
+                              </a>
+
+                              {/* Native share */}
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleNativeShare(item)
+                                }
+                                disabled={!item.slug}
+                                className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 transition-colors hover:bg-ivory-100 hover:text-heritage-800 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                              >
+                                <Share2
+                                  size={14}
+                                  strokeWidth={2}
+                                />
+
+                                <span>Share</span>
+                              </button>
+                            </div>
+                          </div>
+                        </article>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="rounded-2xl border border-dashed border-ivory-300 bg-white p-10 text-center space-y-2">
+                    <p className="font-heading text-lg font-semibold text-heritage-950">
+                      No announcements match your filters
+                    </p>
+
+                    <p className="text-sm text-ink-muted">
+                      Try clearing your search or selecting All under Category and Priority.
+                    </p>
+                  </div>
+                )}
+              </>
             )}
           </div>
         </div>
