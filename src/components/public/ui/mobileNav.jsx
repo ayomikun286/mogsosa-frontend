@@ -17,6 +17,7 @@ const NAV_SECTIONS = [
     items: [
       { label: 'Year Sets', to: '/class-sets' },
       { label: 'Our Projects', to: '/projects' },
+       { label: "Social Media Directory", to: "/social-media" },
     ],
   },
   {

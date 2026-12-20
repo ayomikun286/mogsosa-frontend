@@ -1,3 +1,4 @@
+
 import { ChevronDown } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 import Button from "../ui/Button.jsx";
@@ -30,21 +31,29 @@ const NEWS_EVENTS_LINKS = [
   { label: "Announcements", to: "/announcements" },
 ];
 
+const CONTACT_LINKS = [
+  { label: "Contact Us", to: "/contact" },
+  { label: "Social Media Directory", to: "/social-media" },
+];
+
 const NAV_LINKS = [
   { label: "Year Sets", to: "/class-sets" },
   { label: "Our Projects", to: "/projects" },
   { label: "FAQs", to: "/faqs" },
-  { label: "Contact", to: "/contact" },
 ];
 
 /**
  * Checks whether a route is active.
  * - For "/", matches only exact "/".
- * - For other paths, matches exact path or nested sub-paths (e.g. "/about/history").
+ * - For other paths, matches exact path or nested sub-paths.
  */
 function isPathActive(currentPathname, targetPath) {
   if (!currentPathname || !targetPath) return false;
-  if (targetPath === "/") return currentPathname === "/";
+
+  if (targetPath === "/") {
+    return currentPathname === "/";
+  }
+
   return (
     currentPathname === targetPath ||
     currentPathname.startsWith(`${targetPath}/`)
@@ -62,26 +71,32 @@ function SiteHeader() {
   const [scrolled, setScrolled] = useState(false);
   const [hideTopBar, setHideTopBar] = useState(false);
   const [openSide, setOpenSide] = useState(false);
+
   const [aboutDropdownOpen, setAboutDropdownOpen] = useState(false);
   const [newsDropdownOpen, setNewsDropdownOpen] = useState(false);
+  const [contactDropdownOpen, setContactDropdownOpen] = useState(false);
 
   const aboutDropdownRef = useRef(null);
   const newsDropdownRef = useRef(null);
+  const contactDropdownRef = useRef(null);
+
   const { pathname } = useLocation();
 
   const aboutActive = isGroupActive(pathname, ABOUT_LINKS);
   const newsActive = isGroupActive(pathname, NEWS_EVENTS_LINKS);
+  const contactActive = isGroupActive(pathname, CONTACT_LINKS);
 
   const getNavLinkClass = (to) => {
     const active = isPathActive(pathname, to);
+
     return `rounded-md font-semibold px-2.5 py-2 text-[0.95rem] whitespace-nowrap transition-colors ${
       active
-        ? "bg-ivory-200 text-heritage-900 "
+        ? "bg-ivory-200 text-heritage-900"
         : "text-ink-muted hover:bg-ivory-200 hover:text-heritage-900"
     }`;
   };
 
-  // Close dropdowns on scroll-based top bar logic
+  // Handle scroll behaviour for the top bar
   useEffect(() => {
     let lastScrollY = window.scrollY;
 
@@ -111,7 +126,13 @@ function SiteHeader() {
 
   // Close dropdowns when clicking outside or pressing Escape
   useEffect(() => {
-    if (!aboutDropdownOpen && !newsDropdownOpen) return;
+    if (
+      !aboutDropdownOpen &&
+      !newsDropdownOpen &&
+      !contactDropdownOpen
+    ) {
+      return;
+    }
 
     const handleOutsideClick = (event) => {
       if (
@@ -129,12 +150,21 @@ function SiteHeader() {
       ) {
         setNewsDropdownOpen(false);
       }
+
+      if (
+        contactDropdownOpen &&
+        contactDropdownRef.current &&
+        !contactDropdownRef.current.contains(event.target)
+      ) {
+        setContactDropdownOpen(false);
+      }
     };
 
     const handleKeyDown = (event) => {
       if (event.key === "Escape") {
         setAboutDropdownOpen(false);
         setNewsDropdownOpen(false);
+        setContactDropdownOpen(false);
       }
     };
 
@@ -145,12 +175,17 @@ function SiteHeader() {
       document.removeEventListener("mousedown", handleOutsideClick);
       document.removeEventListener("keydown", handleKeyDown);
     };
-  }, [aboutDropdownOpen, newsDropdownOpen]);
+  }, [
+    aboutDropdownOpen,
+    newsDropdownOpen,
+    contactDropdownOpen,
+  ]);
 
   // Close dropdowns and mobile drawer when route changes
   useEffect(() => {
     setAboutDropdownOpen(false);
     setNewsDropdownOpen(false);
+    setContactDropdownOpen(false);
     setOpenSide(false);
   }, [pathname]);
 
@@ -182,6 +217,7 @@ function SiteHeader() {
                   <a href="#" aria-label="YouTube">
                     <LuYoutube size={18} />
                   </a>
+
                   <a
                     href="https://whatsapp.com/channel/0029Va5Qpoe1yT281fRWBp0w"
                     aria-label="Whatsapp"
@@ -197,6 +233,7 @@ function SiteHeader() {
                   className="flex items-center gap-2"
                 >
                   <LuMail size={16} />
+
                   <span className="hidden sm:inline">
                     speaktomogsosa@mogsosa.org
                   </span>
@@ -207,6 +244,7 @@ function SiteHeader() {
                   className="items-center gap-2 md:flex"
                 >
                   <LuPhone size={16} />
+
                   <span className="hidden sm:inline">
                     +234 803 377 7769
                   </span>
@@ -226,6 +264,7 @@ function SiteHeader() {
                     size={16}
                     className="mr-1 inline md:hidden lg:hidden"
                   />
+
                   <span className="hidden md:inline lg:inline">
                     MOGSOSA Alumni Sign in
                   </span>
@@ -288,14 +327,16 @@ function SiteHeader() {
                     onClick={() => {
                       setAboutDropdownOpen((prev) => !prev);
                       setNewsDropdownOpen(false);
+                      setContactDropdownOpen(false);
                     }}
-                    className={`rounded-md flex-nowrap  font-semibold px-2.5 flex items-center gap-2 py-2 text-[0.95rem] transition-colors cursor-pointer ${
+                    className={`rounded-md flex-nowrap font-semibold px-2.5 flex items-center gap-2 py-2 text-[0.95rem] transition-colors cursor-pointer ${
                       aboutActive || aboutDropdownOpen
-                        ? "bg-ivory-200 text-heritage-900  "
+                        ? "bg-ivory-200 text-heritage-900"
                         : "text-ink-muted hover:bg-ivory-200 hover:text-heritage-900"
                     }`}
                   >
                     About MOGSOSA
+
                     <ChevronDown
                       size={15}
                       className={`transition-transform duration-200 ${
@@ -307,12 +348,18 @@ function SiteHeader() {
                   {aboutDropdownOpen && (
                     <div className="absolute top-12 space-y-2 left-0 bg-white w-full min-w-[265px] p-1 rounded-md border border-ivory-300/50 shadow">
                       {ABOUT_LINKS.map((item) => {
-                        const childActive = isPathActive(pathname, item.to);
+                        const childActive = isPathActive(
+                          pathname,
+                          item.to
+                        );
+
                         return (
                           <Link
                             key={item.label}
                             to={item.to}
-                            aria-current={childActive ? "page" : undefined}
+                            aria-current={
+                              childActive ? "page" : undefined
+                            }
                             className={`block rounded-md px-2.5 py-2 text-[0.95rem] font-medium transition-colors ${
                               childActive
                                 ? "bg-ivory-200 text-heritage-900 font-semibold"
@@ -330,6 +377,7 @@ function SiteHeader() {
                 {/* Standard Nav Links */}
                 {NAV_LINKS.map((link) => {
                   const active = isPathActive(pathname, link.to);
+
                   return (
                     <Link
                       key={link.to}
@@ -351,14 +399,16 @@ function SiteHeader() {
                     onClick={() => {
                       setNewsDropdownOpen((prev) => !prev);
                       setAboutDropdownOpen(false);
+                      setContactDropdownOpen(false);
                     }}
                     className={`rounded-md font-semibold px-2.5 flex items-center gap-2 py-2 text-[0.95rem] whitespace-nowrap transition-colors cursor-pointer ${
                       newsActive || newsDropdownOpen
-                        ? "bg-ivory-200 text-heritage-900 "
+                        ? "bg-ivory-200 text-heritage-900"
                         : "text-ink-muted hover:bg-ivory-200 hover:text-heritage-900"
                     }`}
                   >
                     News &amp; Events
+
                     <ChevronDown
                       size={15}
                       className={`font-semibold transition-transform duration-200 ${
@@ -370,13 +420,77 @@ function SiteHeader() {
                   {newsDropdownOpen && (
                     <div className="absolute space-y-2 top-12 right-0 bg-white w-full min-w-[240px] p-1 rounded-md border border-ivory-300/50 shadow">
                       {NEWS_EVENTS_LINKS.map((item) => {
-                        const childActive = isPathActive(pathname, item.to);
+                        const childActive = isPathActive(
+                          pathname,
+                          item.to
+                        );
+
                         return (
                           <Link
                             key={item.label}
                             to={item.to}
-                            aria-current={childActive ? "page" : undefined}
+                            aria-current={
+                              childActive ? "page" : undefined
+                            }
                             className={`block rounded-md px-2.5 py-2 text-[0.95rem] font-medium transition-colors ${
+                              childActive
+                                ? "bg-ivory-200 text-heritage-900 font-semibold"
+                                : "text-ink-muted hover:bg-ivory-200 hover:text-heritage-900"
+                            }`}
+                          >
+                            {item.label}
+                          </Link>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                {/* Contact Dropdown */}
+                <div ref={contactDropdownRef} className="relative">
+                  <button
+                    type="button"
+                    aria-expanded={contactDropdownOpen}
+                    aria-current={contactActive ? "page" : undefined}
+                    onClick={() => {
+                      setContactDropdownOpen((prev) => !prev);
+                      setAboutDropdownOpen(false);
+                      setNewsDropdownOpen(false);
+                    }}
+                    className={`rounded-md font-semibold px-2.5 flex items-center gap-2 py-2 text-[0.95rem] whitespace-nowrap transition-colors cursor-pointer ${
+                      contactActive || contactDropdownOpen
+                        ? "bg-ivory-200 text-heritage-900"
+                        : "text-ink-muted hover:bg-ivory-200 hover:text-heritage-900"
+                    }`}
+                  >
+                    Contact
+
+                    <ChevronDown
+                      size={15}
+                      className={`transition-transform duration-200 ${
+                        contactDropdownOpen
+                          ? "rotate-180"
+                          : "rotate-0"
+                      }`}
+                    />
+                  </button>
+
+                  {contactDropdownOpen && (
+                    <div className="absolute space-y-2 top-12 right-0 bg-white w-64 p-1 rounded-md border border-ivory-300/50 shadow">
+                      {CONTACT_LINKS.map((item) => {
+                        const childActive = isPathActive(
+                          pathname,
+                          item.to
+                        );
+
+                        return (
+                          <Link
+                            key={item.to}
+                            to={item.to}
+                            aria-current={
+                              childActive ? "page" : undefined
+                            }
+                            className={`block rounded-md px-2.5 py-2.5 text-[0.95rem] font-medium transition-colors ${
                               childActive
                                 ? "bg-ivory-200 text-heritage-900 font-semibold"
                                 : "text-ink-muted hover:bg-ivory-200 hover:text-heritage-900"
@@ -412,7 +526,13 @@ function SiteHeader() {
         </div>
       </div>
 
-      {openSide && <MobileNav onSignIn="/login" onJoin="/register" onClose={setOpenSide} />}
+      {openSide && (
+        <MobileNav
+          onSignIn="/login"
+          onJoin="/register"
+          onClose={setOpenSide}
+        />
+      )}
     </header>
   );
 }

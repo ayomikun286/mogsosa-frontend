@@ -152,7 +152,7 @@ function SidebarBody({
         </div>
 
         {/* Coming in a Later Phase */}
-        <div className="px-3 pt-4 pb-4 border-t border-ivory-200/70">
+        {/* <div className="px-3 pt-4 pb-4 border-t border-ivory-200/70">
           <p className="px-3 pb-2 text-[11px] font-semibold tracking-wider uppercase text-ink-muted">
             Coming in a later phase
           </p>
@@ -182,7 +182,7 @@ function SidebarBody({
               );
             })}
           </nav>
-        </div>
+        </div> */}
       </div>
 
       {/* Fixed Bottom Links */}

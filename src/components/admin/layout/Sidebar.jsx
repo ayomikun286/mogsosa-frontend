@@ -16,6 +16,7 @@ import {
   Globe,
   X,
   Key,
+   Share2,
 } from "lucide-react";
 
 import { useAuth } from "../../../context/AuthContext.jsx";
@@ -72,6 +73,12 @@ const CONTENT_NAV = [
     icon: Megaphone,
     roles: ["executive"],
   },
+  {
+  label: "Social Media",
+  to: "/dashboard/admin/social-media",
+  icon: Share2,
+  roles: ["pro", "executive", "yearSetLeader"],
+},
   {
     label: "Media",
     to: "/dashboard/admin/media",

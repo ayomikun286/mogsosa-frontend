@@ -51,9 +51,9 @@ function ActionFeedback({ toast, onClose }) {
 
       {/* Content */}
       <div className="min-w-0 flex-1 pt-0.5">
-        <h4 className="text-sm font-semibold text-heritage-950">
+        <p className="text-sm font-semibold text-heritage-950">
           {toast.title}
-        </h4>
+        </p>
 
         {toast.message && (
           <p className="mt-1 text-sm leading-relaxed text-ink-muted">

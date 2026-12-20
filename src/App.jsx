@@ -47,7 +47,8 @@ import AwaitingExecutiveApproval from "./page/admin/AwaitingExecutiveApproval.js
 import AnnouncementsPage from "./page/admin/AnnouncementsPage.jsx";
 import RolesAndAccess from "./page/admin/RolesAndAccess.jsx";
 import ClassSetUpdates from "./page/admin/ClassSetUpdates.jsx";
-// import AwaitingExecutiveApproval from "./page/admin/AwaitingExecutiveApproval.jsx"
+import ImagesAndDocuments from "./page/admin/ImagesAndDocuments.jsx";
+import SocialMediaPage from "./page/admin/SocialMediaPage.jsx";
 function App() {
     return (
         <ActionFeedbackProvider>
@@ -94,11 +95,15 @@ function App() {
                         <Route path="approvals" element={<AwaitingExecutiveApproval />} />
                         <Route path="role" element={<RolesAndAccess />} />
                         <Route path="announcement" element={<AnnouncementsPage />} />
-                       
+                    
                         <Route path="set-update" element={<ClassSetUpdates />} />
+                        <Route path="media" element={<ImagesAndDocuments />} />
 
-                        {/* 
-                    <Route path="settings" element={<AccountSettings />} /> */}
+                         <Route path="social-media" element={<SocialMediaPage />} />
+                         
+                          {/* <Route path="media" element={<ImagesAndDocuments />} /> */}
+                           {/* <Route path="media" element={<ImagesAndDocuments />} /> */}
+                            {/* <Route path="media" element={<ImagesAndDocuments />} /> */}
 
 
                 </Route>

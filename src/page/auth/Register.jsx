@@ -20,7 +20,7 @@ import {
 import { getAvailableYearSets } from "../../services/public/yearSetService.js";
 import { registerMember } from "../../services/public/authService.js";
 import PageTitle from "../../components/public/ui/PageTittle.jsx";
-
+import { useActionFeedback } from "../../components/shared/useActionFeedback.js";
 const STEPS = [
   { number: 1, label: "You" },
   { number: 2, label: "School" },
@@ -63,6 +63,7 @@ function Register({
   const [yearSets, setYearSets] = useState([]);
   const [yearSetsLoading, setYearSetsLoading] = useState(true);
   const [yearSetsError, setYearSetsError] = useState("");
+  const { showSuccess, showError } = useActionFeedback();
 
   const [currentStep, setCurrentStep] = useState(1);
   const [showPassword, setShowPassword] = useState(false);
@@ -107,6 +108,9 @@ function Register({
         const data = await getAvailableYearSets();
         setYearSets(data?.yearSets || data || []);
       } catch (error) {
+        showError(
+          error?.message || "Could not load graduating sets. Please try again."
+        );
         setYearSetsError(
           error?.message || "Could not load graduating sets. Please refresh."
         );
@@ -296,7 +300,17 @@ function Register({
         }
 
         setCurrentStep(5);
+        showSuccess(
+          "Registration received!",
+          "Your application has been submitted. Please check your email for verification."
+        );
       } catch (error) {
+        showError(
+          "Registration failed!",
+          error?.response?.data?.message ||
+          error?.message ||
+          "We couldn't submit your application. Please try again."
+        );
         setSubmitError(
           error?.response?.data?.message ||
           error?.message ||
@@ -328,7 +342,7 @@ function Register({
   return (
     <div className="min-h-screen grid grid-cols-1 lg:grid-cols-12 bg-ivory-50">
 
-       <PageTitle title={"Join MOGSOSA | MOGSOSA"} />
+      <PageTitle title={"Join MOGSOSA | MOGSOSA"} />
 
       {/* Left Brand & Value Proposition Panel */}
       <aside className="hidden relative lg:col-span-6 xl:col-span-5 bg-heritage-950 text-white overflow-hidden lg:sticky lg:top-0 lg:h-screen lg:flex flex-col justify-between p-8 sm:p-10 lg:p-11">

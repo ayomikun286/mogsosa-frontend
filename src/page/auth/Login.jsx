@@ -14,11 +14,14 @@ import {
 
 import { loginMember } from "../../services/public/authService.js";
 import PageTitle from "../../components/public/ui/PageTittle.jsx";
+import { useActionFeedback } from "../../components/shared/useActionFeedback.js";
 
 function Login({
   crestSrc = "/images/mogsosa-crest.png",
   backgroundImage = "/images/aerial-courtyard.webp",
 }) {
+
+  const { showSuccess, showError } = useActionFeedback();
 
 
   const { checkAuth } = useAuth();
@@ -55,49 +58,42 @@ function Login({
   const handleSubmit = async (e) => {
     e.preventDefault();
 
-    const validationErrors = validateForm();
-
-    if (Object.keys(validationErrors).length > 0) {
-      setErrors(validationErrors);
-      return;
-    }
-
-    const payload = {
-      email: email.trim().toLowerCase(),
-      password,
-    };
+    setSubmitting(true);
+    setSubmitError("");
 
     try {
-      setSubmitting(true);
-      setSubmitError("");
-      setErrors({});
+      const payload = {
+        email: email.trim(),
+        password,
+      };
 
       await loginMember(payload);
 
       const session = await checkAuth();
 
       if (!session) {
-        throw new Error("Unable to establish your session. Please try again.");
+        throw new Error("We couldn't establish your session. Please try signing in again.");
       }
 
-      navigate("/dashboard-gateway", {
-        replace: true,
-      });
-
+      showSuccess(
+        "Welcome back!",
+        "You have successfully signed in to your account."
+      );
+      navigate("/dashboard-gateway", { replace: true });
     } catch (error) {
-      setSubmitError(
-        error?.message || "Could not sign in. Please check your details."
+      showError(
+        "Login failed!",
+        error?.message || "Please check your email and password and try again."
       );
     } finally {
       setSubmitting(false);
     }
   };
 
-
   return (
     <div className="min-h-screen grid grid-cols-1 lg:grid-cols-12 bg-ivory-50">
 
-<PageTitle title={"Sign in | MOGSOSA"} />
+      <PageTitle title={"Sign in | MOGSOSA"} />
 
       {/* Left Brand & Value Proposition Panel */}
       <aside className="hidden relative lg:col-span-5 xl:col-span-5 bg-heritage-950 text-white overflow-hidden lg:sticky lg:top-0 lg:h-screen lg:flex flex-col justify-between p-8 sm:p-10 lg:p-11">

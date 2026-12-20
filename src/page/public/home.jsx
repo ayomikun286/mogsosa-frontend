@@ -21,7 +21,7 @@ const Home = () => {
   return (
     <>
 
-     <PageTitle title={"MOGSOSA| Moslem Grammar School Old Student' Association"} />
+     <PageTitle title={"MOGSOSA | Moslem Grammar School Old Student' Association"} />
 
       <SiteHeader />
       <HeroSlider />

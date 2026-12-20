@@ -17,6 +17,7 @@ import {
 import PageTitle from "../../components/public/ui/PageTittle.jsx";
 
 import { resetPassword } from "../../services/public/authService.js";
+import { useActionFeedback } from "../../components/shared/useActionFeedback.js";
 
 function getPasswordChecks(password) {
   return {
@@ -39,7 +40,7 @@ function ResetPassword({
 
   const token = searchParams.get("token") || "";
   const emailFromLink = searchParams.get("email") || "";
-
+  const { showSuccess, showError } = useActionFeedback();
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -98,39 +99,43 @@ function ResetPassword({
     return Object.keys(nextErrors).length === 0;
   };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setSubmitError("");
+ const handleSubmit = async (e) => {
+  e.preventDefault();
 
-    if (!token) {
-      setSubmitError(
-        "Missing reset token. Please open the link directly from your email or request a new one."
-      );
-      return;
-    }
+  if (!token) {
+    showError(
+      "Reset token is missing. Please open the link from your email or request a new one."
+    );
+    return;
+  }
 
-    if (!validateForm()) return;
+  if (!validateForm()) return;
 
-    try {
-      setSubmitting(true);
+  try {
+    setSubmitting(true);
 
-      const payload = {
-        token,
-        ...(emailFromLink ? { email: emailFromLink } : {}),
-        password,
-      };
-      await onResetPassword(payload);
+    const payload = {
+      token,
+      ...(emailFromLink ? { email: emailFromLink } : {}),
+      password,
+    };
 
-      setCompleted(true);
-    } catch (err) {
-      setSubmitError(
-        err?.message ||
-          "Could not reset password. The link may have expired."
-      );
-    } finally {
-      setSubmitting(false);
-    }
-  };
+    await onResetPassword(payload);
+
+    setCompleted(true);
+    showSuccess(
+  "Password updated!",
+  "Your password has been changed successfully. You can now sign in."
+);
+} catch (err) {
+    showError(
+  "Password reset failed!",
+  err?.message || "The reset link may have expired. Please request another one."
+);
+  } finally {
+    setSubmitting(false);
+  }
+};
 
   return (
     <div className="min-h-screen grid grid-cols-1 lg:grid-cols-12 bg-ivory-50">
