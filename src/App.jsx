@@ -46,6 +46,8 @@ import GraduatingSetsPage from "./page/admin/GraduatingSetsPage.jsx";
 import AwaitingExecutiveApproval from "./page/admin/AwaitingExecutiveApproval.jsx";
 import AnnouncementsPage from "./page/admin/AnnouncementsPage.jsx";
 import RolesAndAccess from "./page/admin/RolesAndAccess.jsx";
+import ClassSetUpdates from "./page/admin/ClassSetUpdates.jsx";
+// import AwaitingExecutiveApproval from "./page/admin/AwaitingExecutiveApproval.jsx"
 function App() {
     return (
         <ActionFeedbackProvider>
@@ -89,11 +91,11 @@ function App() {
                         <Route path="verification" element={<VerificationQueue />} />
                         <Route path="members" element={<MembersPage />} />
                         <Route path="class-sets" element={<GraduatingSetsPage />} />
-                        <Route path="approvers" element={<AwaitingExecutiveApproval />} />
+                        <Route path="approvals" element={<AwaitingExecutiveApproval />} />
                         <Route path="role" element={<RolesAndAccess />} />
                         <Route path="announcement" element={<AnnouncementsPage />} />
                        
-                        {/* <Route path="documents" element={<Documents />} /> */}
+                        <Route path="set-update" element={<ClassSetUpdates />} />
 
                         {/* 
                     <Route path="settings" element={<AccountSettings />} /> */}

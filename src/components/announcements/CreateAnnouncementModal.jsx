@@ -6,13 +6,19 @@ import {
     LoaderCircle,
     Save,
     Send,
-    AlertCircle,
-    Eye
+    Eye,
 } from "lucide-react";
-import { getAvailableYearSets } from "../../services/public/yearSetService.js";
 
-import { createAnnouncement } from "../../services/Announcement/announcementService.js";
+import { getAvailableYearSets } from "../../services/public/yearSetService.js";
+import { useActionFeedback } from "../../components/shared/useActionFeedback.js";
+
+import {
+    createAnnouncement,
+    updateAnnouncement,
+} from "../../services/Announcement/announcementService.js";
+
 import AnnouncementPreviewModal from "./AnnouncementPreviewModal";
+
 const CATEGORY_OPTIONS = [
     { value: "general_news", label: "General News" },
     { value: "class_set_updates", label: "Class Set Updates" },
@@ -35,6 +41,7 @@ const AUDIENCE_OPTIONS = [
     { value: "executive_only", label: "Executive officers" },
 ];
 
+// Keep the original defaults for PRO and Executive users.
 const INITIAL_FORM = {
     title: "",
     summary: "",
@@ -47,18 +54,114 @@ const INITIAL_FORM = {
     requiresExecutiveReview: false,
 };
 
-function CreateAnnouncementModal({ onClose, onSuccess }) {
-    const [formState, setFormState] = useState(INITIAL_FORM);
-    const [saving, setSaving] = useState(false);
-    const [error, setError] = useState("");
+const getInitialForm = (isYearSetLeader, assignedYearSetId) => ({
+    ...INITIAL_FORM,
+
+    ...(isYearSetLeader
+        ? {
+              category: "class_set_updates",
+              audience: "class_set",
+              yearSetIds: assignedYearSetId
+                  ? [assignedYearSetId]
+                  : [],
+          }
+        : {}),
+});
+
+function CreateAnnouncementModal({
+    onClose,
+    onSuccess,
+    announcement = null,
+    isYearSetLeader = false,
+    assignedYearSetId = "",
+}) {
+    const { showSuccess, showError } = useActionFeedback();
+
+    const isEditMode = Boolean(announcement?._id);
+
+    const [formState, setFormState] = useState(() =>
+        getInitialForm(isYearSetLeader, assignedYearSetId)
+    );
+
+    const [savingAction, setSavingAction] = useState(null);
     const [previewOpen, setPreviewOpen] = useState(false);
 
     const [yearSets, setYearSets] = useState([]);
     const [loadingYearSets, setLoadingYearSets] = useState(false);
 
+    const saving = Boolean(savingAction);
 
+    // Leaders can edit while their announcement is still with the PRO.
+    // Keep the existing PRO/Executive editing permissions unchanged.
+    const canSubmitForReview =
+        isEditMode &&
+        (isYearSetLeader
+            ? [
+                  "draft",
+                  "pending_pro_review",
+                  "changes_requested",
+              ].includes(announcement?.status)
+            : ["draft", "changes_requested"].includes(
+                  announcement?.status
+              ));
 
+    // Populate form when creating or editing.
     useEffect(() => {
+        if (!announcement) {
+            setFormState(
+                getInitialForm(isYearSetLeader, assignedYearSetId)
+            );
+            return;
+        }
+
+        const announcementYearSetIds = (
+            announcement.yearSetIds || []
+        ).map((yearSet) =>
+            typeof yearSet === "object" ? yearSet._id : yearSet
+        );
+
+        setFormState({
+            title: announcement.title || "",
+            summary: announcement.summary || "",
+            content: announcement.content || "",
+
+            category:
+                announcement.category ||
+                (isYearSetLeader
+                    ? "class_set_updates"
+                    : "general_news"),
+
+            priority: announcement.priority || "general",
+
+            audience: isYearSetLeader
+                ? "class_set"
+                : announcement.audience || "everyone",
+
+            yearSetIds: isYearSetLeader
+                ? assignedYearSetId
+                    ? [assignedYearSetId]
+                    : []
+                : announcementYearSetIds,
+
+            publishToPublicPage: isYearSetLeader
+                ? false
+                : Boolean(announcement.publishToPublicPage),
+
+            requiresExecutiveReview: isYearSetLeader
+                ? false
+                : Boolean(announcement.requiresExecutiveReview),
+        });
+    }, [announcement, isYearSetLeader, assignedYearSetId]);
+
+    // Only PRO and Executive users need to fetch available Class Sets.
+    // A Year Set Leader is restricted to their assigned Class Set.
+    useEffect(() => {
+        if (isYearSetLeader) {
+            setYearSets([]);
+            setLoadingYearSets(false);
+            return;
+        }
+
         const fetchYearSets = async () => {
             try {
                 setLoadingYearSets(true);
@@ -67,15 +170,19 @@ function CreateAnnouncementModal({ onClose, onSuccess }) {
 
                 setYearSets(response.yearSets || []);
             } catch (err) {
-                setError(err.message || "Unable to load Class Sets.");
+                showError(
+                    "Unable to load Class Sets",
+                    err.message || "Please try again."
+                );
             } finally {
                 setLoadingYearSets(false);
             }
         };
 
         fetchYearSets();
-    }, []);
+    }, [showError, isYearSetLeader]);
 
+    // Modal scroll and Escape handling.
     useEffect(() => {
         const previousOverflow = document.body.style.overflow;
 
@@ -111,52 +218,115 @@ function CreateAnnouncementModal({ onClose, onSuccess }) {
 
             return updated;
         });
-
-        setError("");
     };
 
+    // Create or update announcement.
     const handleSubmit = async (action) => {
-        setError("");
+        if (saving) return;
 
         if (!formState.title.trim()) {
-            setError("Please enter an announcement title.");
+            showError(
+                "Validation error",
+                "Please enter an announcement title."
+            );
             return;
         }
 
         if (!formState.content.trim()) {
-            setError("Please enter the announcement content.");
+            showError(
+                "Validation error",
+                "Please enter the announcement content."
+            );
             return;
         }
 
-        if (
-            formState.audience === "class_set" &&
-            formState.yearSetIds.length === 0
-        ) {
-            setError("Please select at least one Class Set.");
+        // Leaders must always have an assigned Class Set.
+        if (isYearSetLeader && !assignedYearSetId) {
+            showError(
+                "Class Set unavailable",
+                "Your account is not assigned to a Class Set. Please contact the administrator."
+            );
             return;
         }
 
+        const yearSetIds = isYearSetLeader
+            ? [assignedYearSetId]
+            : formState.yearSetIds;
+
+        const audience = isYearSetLeader
+            ? "class_set"
+            : formState.audience;
+
+        if (audience === "class_set" && yearSetIds.length === 0) {
+            showError(
+                "Validation error",
+                "Please select at least one Class Set."
+            );
+            return;
+        }
+
+        // Force the leader's audience and Class Set.
+        // This prevents accidental changes to the assigned audience.
         const payload = {
             ...formState,
+
             title: formState.title.trim(),
             summary: formState.summary.trim(),
             content: formState.content.trim(),
+
+            audience,
+            yearSetIds,
+
+            ...(isYearSetLeader
+                ? {
+                      publishToPublicPage: false,
+                      requiresExecutiveReview: false,
+                  }
+                : {}),
+
             action,
         };
 
         try {
-            setSaving(true);
+            setSavingAction(action);
 
-            const response = await createAnnouncement(payload);
+            const response = isEditMode
+                ? await updateAnnouncement(announcement._id, payload)
+                : await createAnnouncement(payload);
+
+            showSuccess(
+                isEditMode
+                    ? action === "submit"
+                        ? "Announcement submitted"
+                        : "Changes saved"
+                    : action === "submit"
+                        ? "Announcement submitted"
+                        : "Draft saved",
+
+                response.message ||
+                    (action === "submit"
+                        ? "Your announcement has been submitted successfully."
+                        : "Your announcement has been saved successfully.")
+            );
 
             onSuccess?.(response);
         } catch (err) {
-            setError(err.message || "Unable to create announcement.");
+            showError(
+                action === "submit"
+                    ? "Submission failed"
+                    : isEditMode
+                        ? "Update failed"
+                        : "Save failed",
+
+                err.message ||
+                    (isEditMode
+                        ? "Unable to update announcement."
+                        : "Unable to create announcement.")
+            );
         } finally {
-            setSaving(false);
+            setSavingAction(null);
         }
     };
-
 
     const handleYearSetToggle = (yearSetId) => {
         setFormState((current) => {
@@ -164,15 +334,29 @@ function CreateAnnouncementModal({ onClose, onSuccess }) {
 
             return {
                 ...current,
+
                 yearSetIds: isSelected
-                    ? current.yearSetIds.filter((id) => id !== yearSetId)
+                    ? current.yearSetIds.filter(
+                          (id) => id !== yearSetId
+                      )
                     : [...current.yearSetIds, yearSetId],
             };
         });
-
-        setError("");
     };
 
+    const handleSelectAllYearSets = () => {
+        const allSelected =
+            yearSets.length > 0 &&
+            formState.yearSetIds.length === yearSets.length;
+
+        setFormState((current) => ({
+            ...current,
+
+            yearSetIds: allSelected
+                ? []
+                : yearSets.map((yearSet) => yearSet._id),
+        }));
+    };
 
     const inputClass =
         "w-full rounded-xl border border-ivory-200 bg-white px-4 py-3 text-sm text-heritage-950 outline-none transition focus:border-heritage-800 focus:ring-2 focus:ring-heritage-800/10";
@@ -204,11 +388,17 @@ function CreateAnnouncementModal({ onClose, onSuccess }) {
                                 id="create-announcement-title"
                                 className="font-heading text-xl font-semibold text-heritage-950 sm:text-2xl"
                             >
-                                Create Announcement
+                                {isEditMode
+                                    ? "Edit Announcement"
+                                    : "Create Announcement"}
                             </h2>
 
                             <p className="mt-1 text-sm text-ink-muted">
-                                Share important updates with the MOGSOSA community.
+                                {isEditMode
+                                    ? "Update the announcement details."
+                                    : isYearSetLeader
+                                      ? "Share an update with your Class Set."
+                                      : "Share important updates with the MOGSOSA community."}
                             </p>
                         </div>
                     </div>
@@ -227,17 +417,14 @@ function CreateAnnouncementModal({ onClose, onSuccess }) {
                 {/* Form */}
                 <div className="overflow-y-auto px-5 py-6 sm:px-7">
                     <div className="space-y-5">
-                        {error && (
-                            <div className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-                                <AlertCircle size={17} className="mt-0.5 shrink-0" />
-                                <p>{error}</p>
-                            </div>
-                        )}
-
                         {/* Title */}
                         <div>
-                            <label className={labelClass} htmlFor="announcement-title">
-                                Announcement title <span className="text-red-600">*</span>
+                            <label
+                                className={labelClass}
+                                htmlFor="announcement-title"
+                            >
+                                Announcement title{" "}
+                                <span className="text-red-600">*</span>
                             </label>
 
                             <input
@@ -258,7 +445,10 @@ function CreateAnnouncementModal({ onClose, onSuccess }) {
 
                         {/* Summary */}
                         <div>
-                            <label className={labelClass} htmlFor="announcement-summary">
+                            <label
+                                className={labelClass}
+                                htmlFor="announcement-summary"
+                            >
                                 Short summary
                             </label>
 
@@ -280,7 +470,10 @@ function CreateAnnouncementModal({ onClose, onSuccess }) {
 
                         {/* Content */}
                         <div>
-                            <label className={labelClass} htmlFor="announcement-content">
+                            <label
+                                className={labelClass}
+                                htmlFor="announcement-content"
+                            >
                                 Announcement content{" "}
                                 <span className="text-red-600">*</span>
                             </label>
@@ -299,7 +492,10 @@ function CreateAnnouncementModal({ onClose, onSuccess }) {
                         {/* Category and Priority */}
                         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                             <div>
-                                <label className={labelClass} htmlFor="announcement-category">
+                                <label
+                                    className={labelClass}
+                                    htmlFor="announcement-category"
+                                >
                                     Category
                                 </label>
 
@@ -311,7 +507,10 @@ function CreateAnnouncementModal({ onClose, onSuccess }) {
                                     className={inputClass}
                                 >
                                     {CATEGORY_OPTIONS.map((option) => (
-                                        <option key={option.value} value={option.value}>
+                                        <option
+                                            key={option.value}
+                                            value={option.value}
+                                        >
                                             {option.label}
                                         </option>
                                     ))}
@@ -319,7 +518,10 @@ function CreateAnnouncementModal({ onClose, onSuccess }) {
                             </div>
 
                             <div>
-                                <label className={labelClass} htmlFor="announcement-priority">
+                                <label
+                                    className={labelClass}
+                                    htmlFor="announcement-priority"
+                                >
                                     Priority
                                 </label>
 
@@ -331,7 +533,10 @@ function CreateAnnouncementModal({ onClose, onSuccess }) {
                                     className={inputClass}
                                 >
                                     {PRIORITY_OPTIONS.map((option) => (
-                                        <option key={option.value} value={option.value}>
+                                        <option
+                                            key={option.value}
+                                            value={option.value}
+                                        >
                                             {option.label}
                                         </option>
                                     ))}
@@ -340,196 +545,289 @@ function CreateAnnouncementModal({ onClose, onSuccess }) {
                         </div>
 
                         {/* Audience */}
-                        <div>
-                            <label className={labelClass} htmlFor="announcement-audience">
-                                Target audience
-                            </label>
-
-                            <select
-                                id="announcement-audience"
-                                name="audience"
-                                value={formState.audience}
-                                onChange={handleChange}
-                                className={inputClass}
-                            >
-                                {AUDIENCE_OPTIONS.map((option) => (
-                                    <option key={option.value} value={option.value}>
-                                        {option.label}
-                                    </option>
-                                ))}
-                            </select>
-                        </div>
-                        {/* Class Set */}
-                        {formState.audience === "class_set" && (
-                            <div className="space-y-4 rounded-xl border border-ivory-200 bg-ivory-50/70 p-4">
-                                <div>
-                                    <h3 className="text-sm font-semibold text-heritage-950">
-                                        Select Class Sets
-                                    </h3>
-
-                                    <p className="mt-1 text-xs text-ink-muted">
-                                        Choose one or more Class Sets to receive this announcement.
-                                    </p>
-                                </div>
-
-                                {loadingYearSets ? (
-                                    <div className="flex items-center gap-2 py-4 text-sm text-ink-muted">
-                                        <LoaderCircle size={17} className="animate-spin" />
-                                        Loading Class Sets...
-                                    </div>
-                                ) : yearSets.length === 0 ? (
-                                    <p className="rounded-lg bg-white p-4 text-sm text-ink-muted">
-                                        No Class Sets are currently available.
-                                    </p>
-                                ) : (
-                                    <div className="space-y-2">
-    <div className="flex items-center justify-between">
-        <span className="text-xs text-ink-muted">
-            {formState.yearSetIds.length} of {yearSets.length} selected
-        </span>
-
-        <button
-            type="button"
-            onClick={() => {
-                const allSelected =
-                    formState.yearSetIds.length === yearSets.length;
-
-                setFormState((current) => ({
-                    ...current,
-                    yearSetIds: allSelected
-                        ? []
-                        : yearSets.map((yearSet) => yearSet._id),
-                }));
-            }}
-            className="text-xs font-semibold text-heritage-900 transition hover:text-heritage-700"
-        >
-                                                {formState.yearSetIds.length === yearSets.length
-                                                    ? "Deselect All"
-                                                    : "Select All"}
-                                            </button>
-                                        </div>
-
-                                        <div className="grid max-h-64 grid-cols-1 gap-2 overflow-y-auto rounded-lg border border-ivory-200 bg-white p-3 sm:grid-cols-2">
-                                            {yearSets.map((yearSet) => (
-                                                <label
-                                                    key={yearSet._id}
-                                                    className="flex cursor-pointer items-center gap-3 rounded-lg p-2 text-sm text-heritage-950 transition hover:bg-ivory-50"
-                                                >
-                                                    <input
-                                                        type="checkbox"
-                                                        checked={formState.yearSetIds.includes(yearSet._id)}
-                                                        onChange={() => handleYearSetToggle(yearSet._id)}
-                                                        className="h-4 w-4 accent-heritage-900"
-                                                    />
-
-                                                    <span>{yearSet.name}</span>
-                                                </label>
-                                            ))}
-                                        </div>
-                                    </div>
-                                )}
-
-                                <p className="text-xs text-ink-muted">
-                                    {formState.yearSetIds.length} Class Set(s) selected.
+                        {isYearSetLeader ? (
+                            <div className="rounded-xl border border-ivory-200 bg-ivory-50/70 p-4">
+                                <p className="text-sm font-semibold text-heritage-950">
+                                    Target audience
                                 </p>
 
-                                <label className="flex items-start gap-3 border-t border-ivory-200 pt-4 text-sm text-heritage-950">
-                                    <input
-                                        type="checkbox"
-                                        name="publishToPublicPage"
-                                        checked={formState.publishToPublicPage}
-                                        onChange={handleChange}
-                                        className="mt-1 h-4 w-4 accent-heritage-900"
-                                    />
-
-                                    <span>
-                                        <span className="block font-semibold">
-                                            Publish on the public Class Set page
-                                        </span>
-
-                                        <span className="mt-1 block text-xs text-ink-muted">
-                                            Also make this announcement visible on the public website.
-                                        </span>
-                                    </span>
+                                <p className="mt-1 text-sm text-ink-muted">
+                                    Your announcement will be sent to your
+                                    assigned Class Set and submitted to the
+                                    PRO for review.
+                                </p>
+                            </div>
+                        ) : (
+                            <div>
+                                <label
+                                    className={labelClass}
+                                    htmlFor="announcement-audience"
+                                >
+                                    Target audience
                                 </label>
+
+                                <select
+                                    id="announcement-audience"
+                                    name="audience"
+                                    value={formState.audience}
+                                    onChange={handleChange}
+                                    className={inputClass}
+                                >
+                                    {AUDIENCE_OPTIONS.map((option) => (
+                                        <option
+                                            key={option.value}
+                                            value={option.value}
+                                        >
+                                            {option.label}
+                                        </option>
+                                    ))}
+                                </select>
                             </div>
                         )}
-                        {/* Executive review */}
-                        <label className="flex items-start gap-3 rounded-xl border border-ivory-200 p-4 text-sm text-heritage-950">
-                            <input
-                                type="checkbox"
-                                name="requiresExecutiveReview"
-                                checked={formState.requiresExecutiveReview}
-                                onChange={handleChange}
-                                className="mt-1 h-4 w-4 accent-heritage-900"
-                            />
 
-                            <span>
-                                <span className="block font-semibold">
-                                    Require Executive Review
+                        {/* Class Set picker: PRO/Executive only */}
+                        {!isYearSetLeader &&
+                            formState.audience === "class_set" && (
+                                <div className="space-y-4 rounded-xl border border-ivory-200 bg-ivory-50/70 p-4">
+                                    <div>
+                                        <h3 className="text-sm font-semibold text-heritage-950">
+                                            Select Class Sets
+                                        </h3>
+
+                                        <p className="mt-1 text-xs text-ink-muted">
+                                            Choose one or more Class Sets to
+                                            receive this announcement.
+                                        </p>
+                                    </div>
+
+                                    {loadingYearSets ? (
+                                        <div className="flex items-center gap-2 py-4 text-sm text-ink-muted">
+                                            <LoaderCircle
+                                                size={17}
+                                                className="animate-spin"
+                                            />
+                                            Loading Class Sets...
+                                        </div>
+                                    ) : yearSets.length === 0 ? (
+                                        <p className="rounded-lg bg-white p-4 text-sm text-ink-muted">
+                                            No Class Sets are currently
+                                            available.
+                                        </p>
+                                    ) : (
+                                        <div className="space-y-2">
+                                            <div className="flex items-center justify-between">
+                                                <span className="text-xs text-ink-muted">
+                                                    {formState.yearSetIds.length}{" "}
+                                                    of {yearSets.length}{" "}
+                                                    selected
+                                                </span>
+
+                                                <button
+                                                    type="button"
+                                                    onClick={
+                                                        handleSelectAllYearSets
+                                                    }
+                                                    className="text-xs font-semibold text-heritage-900 transition hover:text-heritage-700"
+                                                >
+                                                    {formState.yearSetIds.length ===
+                                                    yearSets.length
+                                                        ? "Deselect All"
+                                                        : "Select All"}
+                                                </button>
+                                            </div>
+
+                                            <div className="grid max-h-64 grid-cols-1 gap-2 overflow-y-auto rounded-lg border border-ivory-200 bg-white p-3 sm:grid-cols-2">
+                                                {yearSets.map((yearSet) => (
+                                                    <label
+                                                        key={yearSet._id}
+                                                        className="flex cursor-pointer items-center gap-3 rounded-lg p-2 text-sm text-heritage-950 transition hover:bg-ivory-50"
+                                                    >
+                                                        <input
+                                                            type="checkbox"
+                                                            checked={formState.yearSetIds.includes(
+                                                                yearSet._id
+                                                            )}
+                                                            onChange={() =>
+                                                                handleYearSetToggle(
+                                                                    yearSet._id
+                                                                )
+                                                            }
+                                                            className="h-4 w-4 accent-heritage-900"
+                                                        />
+
+                                                        <span>
+                                                            {yearSet.name}
+                                                        </span>
+                                                    </label>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    )}
+
+                                    <p className="text-xs text-ink-muted">
+                                        {formState.yearSetIds.length} Class
+                                        Set(s) selected.
+                                    </p>
+
+                                    <label className="flex items-start gap-3 border-t border-ivory-200 pt-4 text-sm text-heritage-950">
+                                        <input
+                                            type="checkbox"
+                                            name="publishToPublicPage"
+                                            checked={
+                                                formState.publishToPublicPage
+                                            }
+                                            onChange={handleChange}
+                                            className="mt-1 h-4 w-4 accent-heritage-900"
+                                        />
+
+                                        <span>
+                                            <span className="block font-semibold">
+                                                Publish on the public Class Set
+                                                page
+                                            </span>
+
+                                            <span className="mt-1 block text-xs text-ink-muted">
+                                                Also make this announcement
+                                                visible on the public website.
+                                            </span>
+                                        </span>
+                                    </label>
+                                </div>
+                            )}
+
+                        {/* Executive review: PRO/Executive only */}
+                        {!isYearSetLeader && (
+                            <label className="flex items-start gap-3 rounded-xl border border-ivory-200 p-4 text-sm text-heritage-950">
+                                <input
+                                    type="checkbox"
+                                    name="requiresExecutiveReview"
+                                    checked={
+                                        formState.requiresExecutiveReview
+                                    }
+                                    onChange={handleChange}
+                                    className="mt-1 h-4 w-4 accent-heritage-900"
+                                />
+
+                                <span>
+                                    <span className="block font-semibold">
+                                        Require Executive Review
+                                    </span>
+
+                                    <span className="mt-1 block text-xs leading-relaxed text-ink-muted">
+                                        Send this announcement to the
+                                        Executive for review instead of
+                                        publishing it immediately.
+                                    </span>
                                 </span>
-                                <span className="mt-1 block text-xs leading-relaxed text-ink-muted">
-                                    Send this announcement to the Executive for review instead
-                                    of publishing it immediately.
-                                </span>
-                            </span>
-                        </label>
+                            </label>
+                        )}
                     </div>
                 </div>
 
                 {/* Footer */}
-                <div className="flex flex-col-reverse gap-3 border-t border-ivory-200 bg-ivory-50/50 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-7">
-                    <button
-                        type="button"
-                        onClick={onClose}
-                        disabled={saving}
-                        className="rounded-xl border border-ivory-200 bg-white px-5 py-3 text-sm font-semibold text-heritage-950 transition hover:bg-ivory-100 disabled:opacity-50"
-                    >
-                        Cancel
-                    </button>
-
-                    <div className="flex flex-col gap-3 sm:flex-row">
+                <div className="shrink-0 border-t border-ivory-200 bg-white px-5 py-4 sm:px-7">
+                    <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
                         <button
                             type="button"
+                            onClick={onClose}
                             disabled={saving}
-                            onClick={() => handleSubmit("save_draft")}
-                            className="inline-flex items-center justify-center gap-2 rounded-xl border border-heritage-900 px-5 py-3 text-sm font-semibold text-heritage-900 transition hover:bg-heritage-50 disabled:cursor-not-allowed disabled:opacity-50"
+                            className="rounded-xl border border-ivory-200 bg-white px-5 py-3 text-sm font-semibold text-heritage-950 transition hover:bg-ivory-100 disabled:opacity-50"
                         >
-                            {saving ? (
-                                <LoaderCircle size={17} className="animate-spin" />
-                            ) : (
-                                <Save size={17} />
+                            Cancel
+                        </button>
+
+                        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                            {/* Create only: Save Draft */}
+                            {!isEditMode && (
+                                <button
+                                    type="button"
+                                    disabled={saving}
+                                    onClick={() =>
+                                        handleSubmit("save_draft")
+                                    }
+                                    className="inline-flex items-center justify-center gap-2 rounded-xl border border-heritage-900 bg-white px-4 py-3 text-sm font-semibold text-heritage-900 transition hover:bg-heritage-50 disabled:opacity-50"
+                                >
+                                    {savingAction === "save_draft" ? (
+                                        <LoaderCircle
+                                            size={16}
+                                            className="animate-spin"
+                                        />
+                                    ) : (
+                                        <Save size={16} />
+                                    )}
+
+                                    Save Draft
+                                </button>
                             )}
-                            Save Draft
-                        </button>
 
-                        <button
-                            type="button"
-                            disabled={saving}
-                            onClick={() => setPreviewOpen(true)}
-                            className="inline-flex items-center justify-center gap-2 rounded-xl border border-ivory-200 bg-white px-5 py-3 text-sm font-semibold text-heritage-950 transition hover:bg-ivory-100 disabled:opacity-50"
-                        >
-                            <Eye size={17} />
-                            Preview
-                        </button>
+                            {/* Preview */}
+                            <button
+                                type="button"
+                                disabled={saving}
+                                onClick={() => setPreviewOpen(true)}
+                                className="inline-flex items-center justify-center gap-2 rounded-xl border border-ivory-200 bg-white px-4 py-3 text-sm font-semibold text-heritage-950 transition hover:bg-ivory-100 disabled:opacity-50"
+                            >
+                                <Eye size={16} />
+                                Preview
+                            </button>
 
-                        <button
-                            type="button"
-                            disabled={saving}
-                            onClick={() => handleSubmit("submit")}
-                            className="inline-flex items-center justify-center gap-2 rounded-xl bg-heritage-900 px-5 py-3 text-sm font-semibold text-white transition hover:bg-heritage-800 disabled:cursor-not-allowed disabled:opacity-50"
-                        >
-                            {saving ? (
-                                <LoaderCircle size={17} className="animate-spin" />
-                            ) : (
-                                <Send size={17} />
+                            {/* Edit only: Save Changes */}
+                            {isEditMode && (
+                                <button
+                                    type="button"
+                                    disabled={saving}
+                                    onClick={() =>
+                                        handleSubmit("save_draft")
+                                    }
+                                    className="inline-flex items-center justify-center gap-2 rounded-xl border border-heritage-900 bg-white px-4 py-3 text-sm font-semibold text-heritage-900 transition hover:bg-heritage-50 disabled:opacity-50"
+                                >
+                                    {savingAction === "save_draft" ? (
+                                        <LoaderCircle
+                                            size={16}
+                                            className="animate-spin"
+                                        />
+                                    ) : (
+                                        <Save size={16} />
+                                    )}
+
+                                    {savingAction === "save_draft"
+                                        ? "Saving..."
+                                        : "Save Changes"}
+                                </button>
                             )}
-                            Submit Announcement
-                        </button>
+
+                            {/* Submit */}
+                            {(!isEditMode || canSubmitForReview) && (
+                                <button
+                                    type="button"
+                                    disabled={saving}
+                                    onClick={() => handleSubmit("submit")}
+                                    className="inline-flex items-center justify-center gap-2 rounded-xl bg-heritage-900 px-5 py-3 text-sm font-semibold text-white transition hover:bg-heritage-800 disabled:cursor-not-allowed disabled:opacity-50"
+                                >
+                                    {savingAction === "submit" ? (
+                                        <LoaderCircle
+                                            size={16}
+                                            className="animate-spin"
+                                        />
+                                    ) : (
+                                        <Send size={16} />
+                                    )}
+
+                                    {savingAction === "submit"
+                                        ? "Submitting..."
+                                        : isYearSetLeader
+                                          ? "Submit to PRO"
+                                          : isEditMode
+                                            ? "Submit for Review"
+                                            : "Submit Announcement"}
+                                </button>
+                            )}
+                        </div>
                     </div>
                 </div>
             </div>
 
+            {/* Preview */}
             {previewOpen && (
                 <AnnouncementPreviewModal
                     announcement={formState}

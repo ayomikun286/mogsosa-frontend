@@ -15,14 +15,14 @@ const FOOTER_COLUMNS = [
   {
     heading: "COMMUNITY",
     links: [
-      { label: "Year Sets", to: "/sets" },
+      { label: "Year Sets", to: "/class-sets" },
       { label: "Our Projects", to: "/projects" },
     ],
   },
   {
     heading: "HELP",
     links: [
-      { label: "FAQs", to: "/faq" },
+      { label: "FAQs", to: "/faqs" },
       { label: "Contact", to: "/contact" },
       { label: "Privacy", to: "/privacy" },
       { label: "Terms", to: "/terms" },

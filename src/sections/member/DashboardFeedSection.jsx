@@ -76,7 +76,7 @@ function DashboardFeedSection({
   infoTitle = "Information centre",
   unreadCount = 15,
   announcements = DEFAULT_ANNOUNCEMENTS,
-  infoViewAllTo = "/dashboard/member/info",
+  infoViewAllTo = "/dashboard/member/announcements",
   eventsTitle = "Upcoming events",
   events = DEFAULT_EVENTS,
   eventsViewAllTo = "/dashboard/member/events",
@@ -126,7 +126,7 @@ function DashboardFeedSection({
             to={infoViewAllTo}
             className="text-xs sm:text-sm font-semibold text-ink-muted hover:text-heritage-800 transition-colors"
           >
-            {unreadCount > 0 ? `${unreadCount} unread` : "View all"}
+            View all
           </Link>
         </div>
 
@@ -144,9 +144,8 @@ function DashboardFeedSection({
                 {/* Left Accent Stripe */}
                 <span
                   aria-hidden="true"
-                  className={`absolute inset-y-0 left-0 w-1.5 ${
-                    isUrgent ? "bg-[#9b1c1c]" : "bg-heritage-800/40"
-                  }`}
+                  className={`absolute inset-y-0 left-0 w-1.5 ${isUrgent ? "bg-[#9b1c1c]" : "bg-heritage-800/40"
+                    }`}
                 />
 
                 <div className="flex items-start gap-3.5">
@@ -158,11 +157,10 @@ function DashboardFeedSection({
                     {/* Status & Category Row */}
                     <div className="flex flex-wrap items-center gap-2 text-xs">
                       <span
-                        className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-semibold ${
-                          isUrgent
+                        className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-semibold ${isUrgent
                             ? "border-red-200 bg-red-50 text-red-700"
                             : "border-ivory-300 bg-ivory-50 text-heritage-950"
-                        }`}
+                          }`}
                       >
                         <span>{item.badge}</span>
                       </span>
@@ -258,7 +256,7 @@ function DashboardFeedSection({
                                 text: item.excerpt,
                                 url: item.shareUrl || window.location.href,
                               })
-                              .catch(() => {});
+                              .catch(() => { });
                           } else {
                             handleCopyLink(item);
                           }

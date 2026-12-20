@@ -1,4 +1,5 @@
-import React, { useEffect } from "react";
+
+import React, { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import {
   Megaphone,
@@ -8,20 +9,24 @@ import {
   Award,
   ArrowLeft,
   ArrowRight,
+  LoaderCircle,
+  AlertCircle,
 } from "lucide-react";
+
 import SiteHeader from "../../components/public/layout/SiteHeader.jsx";
 import SiteFooter from "../../components/public/layout/SiteFooter.jsx";
 import Container from "../../components/public/layout/Container.jsx";
 import SetDetailHero from "../../components/public/layout/SetDetailHero.jsx";
-const MIN_YEAR = 1974;
-const MAX_YEAR = 2026;
 import PageTitle from "../../components/public/ui/PageTittle.jsx";
 
-// Optional per-year overrides; any year not listed falls back cleanly to defaults
+import { getAvailableYearSets } from "../../services/public/yearSetService.js";
+
+const MIN_YEAR = 1974;
+const MAX_YEAR = 2026;
+
+// Existing optional per-year content
 const SET_DETAILS_BY_YEAR = {
   1983: {
-    representativeName: "To be confirmed",
-    representativeRole: "Chairman or appointed verifier",
     notices: [],
     events: [],
   },
@@ -29,15 +34,82 @@ const SET_DETAILS_BY_YEAR = {
 
 function YearSetDetailPage({ onJoin = null }) {
   const { year: yearParam } = useParams();
+
   const parsedYear = Number.parseInt(yearParam, 10);
   const year = Number.isNaN(parsedYear) ? 1983 : parsedYear;
 
+  const [yearSet, setYearSet] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
   const setRecord = SET_DETAILS_BY_YEAR[year] || {};
+
   const notices = setRecord.notices || [];
   const events = setRecord.events || [];
-  const representativeName = setRecord.representativeName || "To be confirmed";
+
+  // Fetch the actual Year Set from the backend
+  useEffect(() => {
+    let isMounted = true;
+
+    const fetchYearSet = async () => {
+      try {
+        setLoading(true);
+        setError("");
+
+        const response = await getAvailableYearSets();
+
+        const yearSets = Array.isArray(response.yearSets)
+          ? response.yearSets
+          : [];
+
+        const foundSet = yearSets.find(
+          (item) => Number(item.graduationYear) === year
+        );
+
+        if (isMounted) {
+          setYearSet(foundSet || null);
+        }
+      } catch (err) {
+        if (isMounted) {
+          setError(
+            err.message || "Unable to load Class Set details."
+          );
+        }
+      } finally {
+        if (isMounted) {
+          setLoading(false);
+        }
+      }
+    };
+
+    fetchYearSet();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [year]);
+
+  // Get populated Year Set Leaders
+  const leaders = Array.isArray(yearSet?.leaders)
+    ? yearSet.leaders
+    : [];
+
+  const representativeNames = leaders
+    .map((leader) =>
+      [leader?.firstName, leader?.lastName]
+        .filter(Boolean)
+        .join(" ")
+    )
+    .filter(Boolean);
+
+  const representativeName = representativeNames.length
+    ? representativeNames.join(", ")
+    : "To be confirmed";
+
   const representativeRole =
-    setRecord.representativeRole || "Chairman or appointed verifier";
+    leaders.length > 1 ? "Year Set Leaders" : "Year Set Leader";
+
+  const setName = yearSet?.name || `Class of ${year}`;
 
   const prevYear = year > MIN_YEAR ? year - 1 : null;
   const nextYear = year < MAX_YEAR ? year + 1 : null;
@@ -48,41 +120,39 @@ function YearSetDetailPage({ onJoin = null }) {
 
   return (
     <div className="min-h-screen flex flex-col bg-ivory-50">
-      <PageTitle title={"Graduating Sets | MOGSOSA"} />
+      <PageTitle title={`${setName} | MOGSOSA`} />
 
       <SiteHeader />
 
+      {/* Hero */}
       <SetDetailHero
-  breadcrumbs={[
-    { label: "Home", to: "/" },
-    { label: "Year Sets", to: "/class-sets" },
-    { label: `Set of ${year}`, to: null },
-  ]}
-  eyebrow="GRADUATING SET"
-  title={`Set of ${year}`}
-  description={`Old students who graduated from Moslem Grammar School in ${year}.`}
-  badges={[
-    {
-      id: "rep",
-      label:
-        representativeName === "To be confirmed"
-          ? "Representative to be confirmed"
-          : `Rep: ${representativeName}`,
-      variant: "rep",
-    },
-    {
-      id: "demo",
-      label: "Demonstration page",
-      variant: "demo",
-    },
-  ]}
-  backgroundImage="/images/aerial-courtyard.webp"
-/>
+        breadcrumbs={[
+          { label: "Home", to: "/" },
+          { label: "Year Sets", to: "/class-sets" },
+          { label: setName, to: null },
+        ]}
+        eyebrow="GRADUATING SET"
+        title={setName}
+        description={`Old students who graduated from Moslem Grammar School in ${year}.`}
+        badges={[
+          {
+            id: "rep",
+            label: loading
+              ? "Loading representative..."
+              : representativeNames.length
+                ? `Leader: ${representativeName}`
+                : "Leader to be confirmed",
+            variant: "rep",
+          },
+        ]}
+        backgroundImage="/images/aerial-courtyard.webp"
+      />
 
       <main className="flex-1 py-10 lg:px-12 sm:py-14">
         <Container size="wide">
           <div className="space-y-8">
-            {/* Top Back Link & Set Heading */}
+
+            {/* Back Link & Set Heading */}
             <div className="space-y-2">
               <Link
                 to="/class-sets"
@@ -93,15 +163,17 @@ function YearSetDetailPage({ onJoin = null }) {
               </Link>
 
               <h1 className="font-heading text-3xl sm:text-4xl font-semibold tracking-tight text-heritage-950">
-                Set of {year}
+                {setName}
               </h1>
             </div>
 
-            {/* 12-Column Split: Left Notices & Events, Right Representatives & Join CTA */}
+            {/* Main Content */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
-              {/* Left Column (7 cols) */}
+
+              {/* Left Column */}
               <div className="lg:col-span-7 space-y-8">
-                {/* Notices for this set */}
+
+                {/* Notices */}
                 <section className="space-y-4">
                   <div className="flex items-center gap-2.5 text-heritage-950">
                     <Megaphone
@@ -109,6 +181,7 @@ function YearSetDetailPage({ onJoin = null }) {
                       strokeWidth={2}
                       className="text-heritage-800"
                     />
+
                     <h2 className="font-heading text-xl sm:text-2xl font-semibold">
                       Notices for this set
                     </h2>
@@ -124,6 +197,7 @@ function YearSetDetailPage({ onJoin = null }) {
                           <h3 className="font-heading text-lg font-semibold text-heritage-950">
                             {notice.title}
                           </h3>
+
                           <p className="text-sm text-ink-muted leading-relaxed">
                             {notice.body}
                           </p>
@@ -135,6 +209,7 @@ function YearSetDetailPage({ onJoin = null }) {
                       <h3 className="font-heading text-lg sm:text-xl font-semibold text-heritage-950">
                         No notices to show
                       </h3>
+
                       <p className="mx-auto max-w-md text-sm leading-relaxed text-ink-muted">
                         Notices for this set are shared with its verified members,
                         who see them after signing in.
@@ -143,7 +218,7 @@ function YearSetDetailPage({ onJoin = null }) {
                   )}
                 </section>
 
-                {/* Reunions and events */}
+                {/* Events */}
                 <section className="space-y-4">
                   <div className="flex items-center gap-2.5 text-heritage-950">
                     <Calendar
@@ -151,6 +226,7 @@ function YearSetDetailPage({ onJoin = null }) {
                       strokeWidth={2}
                       className="text-heritage-800"
                     />
+
                     <h2 className="font-heading text-xl sm:text-2xl font-semibold">
                       Reunions and events
                     </h2>
@@ -166,6 +242,7 @@ function YearSetDetailPage({ onJoin = null }) {
                           <h3 className="font-heading text-lg font-semibold text-heritage-950">
                             {eventItem.title}
                           </h3>
+
                           <p className="text-sm text-ink-muted leading-relaxed">
                             {eventItem.body}
                           </p>
@@ -177,6 +254,7 @@ function YearSetDetailPage({ onJoin = null }) {
                       <h3 className="font-heading text-lg sm:text-xl font-semibold text-heritage-950">
                         No events to show
                       </h3>
+
                       <p className="mx-auto max-w-md text-sm leading-relaxed text-ink-muted">
                         Reunions organised by this set are listed for its
                         verified members after signing in.
@@ -186,28 +264,90 @@ function YearSetDetailPage({ onJoin = null }) {
                 </section>
               </div>
 
-              {/* Right Column (5 cols) */}
+              {/* Right Column */}
               <aside className="lg:col-span-5 space-y-5">
-                {/* Set Representatives Card */}
+
+                {/* Set Representatives */}
                 <div className="rounded-2xl border border-ivory-300/80 bg-white p-6 sm:p-7 shadow-2xs space-y-5">
                   <h2 className="font-heading text-lg sm:text-xl font-semibold text-heritage-950">
                     Set representatives
                   </h2>
 
-                  <div className="flex items-center gap-4">
-                    <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full border border-dashed border-stone-300 bg-[#f9f6f0] text-stone-500">
-                      <User size={24} strokeWidth={1.75} />
+                  {loading ? (
+                    <div className="flex items-center gap-3 py-3 text-sm text-ink-muted">
+                      <LoaderCircle
+                        size={19}
+                        className="animate-spin text-heritage-800"
+                      />
+                      Loading representatives...
                     </div>
-
-                    <div className="space-y-0.5">
-                      <h3 className="font-heading text-base sm:text-lg font-semibold text-heritage-950 leading-snug">
-                        {representativeName}
-                      </h3>
-                      <p className="text-xs sm:text-sm text-ink-muted">
-                        {representativeRole}
+                  ) : error ? (
+                    <div className="flex items-start gap-2 text-sm text-red-700">
+                      <AlertCircle size={18} className="shrink-0" />
+                      <p>{error}</p>
+                    </div>
+                  ) : !yearSet ? (
+                    <div className="text-center py-5 space-y-2">
+                      <User
+                        size={26}
+                        className="mx-auto text-ink-muted"
+                      />
+                      <p className="text-sm text-ink-muted">
+                        This Class Set is not currently available in the public Year Sets response.
                       </p>
                     </div>
-                  </div>
+                  ) : leaders.length > 0 ? (
+                    <div className="space-y-4">
+                      {leaders.map((leader, index) => {
+                        const fullName = [
+                          leader?.firstName,
+                          leader?.lastName,
+                        ]
+                          .filter(Boolean)
+                          .join(" ");
+
+                        return (
+                          <div
+                            key={leader?._id || index}
+                            className="flex items-center gap-4"
+                          >
+                            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full border border-dashed border-stone-300 bg-[#f9f6f0] text-stone-500">
+                              <User
+                                size={24}
+                                strokeWidth={1.75}
+                              />
+                            </div>
+
+                            <div className="space-y-0.5">
+                              <h3 className="font-heading text-base sm:text-lg font-semibold text-heritage-950 leading-snug">
+                                {fullName || "Name unavailable"}
+                              </h3>
+
+                              <p className="text-xs sm:text-sm text-ink-muted">
+                                Year Set Leader
+                              </p>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-4">
+                      <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full border border-dashed border-stone-300 bg-[#f9f6f0] text-stone-500">
+                        <User size={24} strokeWidth={1.75} />
+                      </div>
+
+                      <div className="space-y-0.5">
+                        <h3 className="font-heading text-base sm:text-lg font-semibold text-heritage-950">
+                          To be confirmed
+                        </h3>
+
+                        <p className="text-xs sm:text-sm text-ink-muted">
+                          No Year Set Leader assigned
+                        </p>
+                      </div>
+                    </div>
+                  )}
 
                   <div className="flex items-center gap-2.5 pt-1 text-xs sm:text-sm text-ink-muted">
                     <ShieldCheck
@@ -215,13 +355,14 @@ function YearSetDetailPage({ onJoin = null }) {
                       strokeWidth={1.9}
                       className="shrink-0 text-emerald-700"
                     />
+
                     <span>
                       Contact details are shared with verified members only.
                     </span>
                   </div>
                 </div>
 
-                {/* "Did you graduate in YYYY?" Card */}
+                {/* Join CTA */}
                 <div className="rounded-2xl border border-rose-200/80 bg-[#fbf2f1] p-6 sm:p-7 shadow-2xs space-y-4">
                   <div className="text-heritage-800">
                     <Award size={22} strokeWidth={1.9} />
@@ -231,6 +372,7 @@ function YearSetDetailPage({ onJoin = null }) {
                     <h2 className="font-heading text-xl font-semibold text-heritage-950 leading-snug">
                       Did you graduate in {year}?
                     </h2>
+
                     <p className="text-sm leading-relaxed text-ink-muted">
                       Join MOGSOSA and your set&apos;s representatives will
                       confirm you.
@@ -257,7 +399,7 @@ function YearSetDetailPage({ onJoin = null }) {
                   </div>
                 </div>
 
-                {/* Previous / Next Set Pagination Pills */}
+                {/* Previous / Next */}
                 <div className="flex items-center justify-between gap-3 pt-1">
                   {prevYear ? (
                     <Link

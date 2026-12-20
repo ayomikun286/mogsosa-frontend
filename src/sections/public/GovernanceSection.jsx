@@ -28,7 +28,7 @@ const GOVERNANCE_ITEMS = [
     description:
       "Each set is represented by a chairman or appointed verifier who confirms new members.",
     linkLabel: "Graduating sets",
-    to: "/sets",
+    to: "/class-sets",
   },
   {
     id: "general-meetings",

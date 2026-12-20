@@ -14,10 +14,26 @@ import {
     AlertCircle,
     LoaderCircle,
     Plus,
+    Pencil,
+    Ban,
+    MessageSquareText,
+    Send,
+    Save,
+    MoreHorizontal,
 } from "lucide-react";
 
 import CreateAnnouncementModal from "../../components/announcements/CreateAnnouncementModal";
-import { getProAnnouncements } from "../../services/admin/announcementService";
+
+import {
+    getProAnnouncements,
+    publishAnnouncement,
+    approveAnnouncement,
+    requestAnnouncementChanges,
+    rejectAnnouncement,
+    moveAnnouncementToDraft,
+} from "../../services/Announcement/announcementService.js";
+
+import { useActionFeedback } from "../../components/shared/useActionFeedback.js";
 
 const STATUS_OPTIONS = [
     { value: "all", label: "All statuses" },
@@ -72,7 +88,11 @@ const STATUS_LABELS = {
 function formatDate(date) {
     if (!date) return "—";
 
-    return new Date(date).toLocaleDateString("en-GB", {
+    const parsedDate = new Date(date);
+
+    if (Number.isNaN(parsedDate.getTime())) return "—";
+
+    return parsedDate.toLocaleDateString("en-GB", {
         day: "numeric",
         month: "short",
         year: "numeric",
@@ -90,8 +110,8 @@ function getAuthorName(author) {
 function getAuthorRole(announcement) {
     const role =
         announcement.authorRole ||
-        announcement.author?.roles?.find((role) =>
-            ["pro", "yearSetLeader", "executive"].includes(role)
+        announcement.author?.roles?.find((item) =>
+            ["pro", "yearSetLeader", "executive"].includes(item)
         );
 
     const roleLabels = {
@@ -141,9 +161,8 @@ function StatusBadge({ status }) {
 
     return (
         <span
-            className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1 text-xs font-medium ${
-                styles[status] || styles.draft
-            }`}
+            className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1 text-xs font-medium ${styles[status] || styles.draft
+                }`}
         >
             <Icon size={13} />
             {label}
@@ -152,6 +171,9 @@ function StatusBadge({ status }) {
 }
 
 function AnnouncementsPage() {
+    const { showSuccess, showError } = useActionFeedback();
+
+    const [editingAnnouncement, setEditingAnnouncement] = useState(null);
     const [items, setItems] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
@@ -164,6 +186,22 @@ function AnnouncementsPage() {
     const [previewItem, setPreviewItem] = useState(null);
     const [editorOpen, setEditorOpen] = useState(false);
 
+    const [publishing, setPublishing] = useState(false);
+    const [approving, setApproving] = useState(false);
+    const [movingToDraft, setMovingToDraft] = useState(false);
+
+    const [reviewAction, setReviewAction] = useState("");
+    const [reviewNote, setReviewNote] = useState("");
+    const [moreActionsOpen, setMoreActionsOpen] = useState(false);
+
+    const actionLoading = publishing || approving || movingToDraft;
+
+    const resetActionFeedback = () => {
+        setReviewAction("");
+        setReviewNote("");
+        setMoreActionsOpen(false);
+    };
+
     const fetchAnnouncements = async () => {
         try {
             setLoading(true);
@@ -171,7 +209,7 @@ function AnnouncementsPage() {
 
             const data = await getProAnnouncements({ limit: 50 });
 
-            setItems(data.announcements || []);
+            setItems(data?.announcements || []);
         } catch (err) {
             setError(err.message || "Failed to load announcements.");
         } finally {
@@ -232,6 +270,188 @@ function AnnouncementsPage() {
         setPage(1);
     };
 
+    const openPreview = (item) => {
+        setPreviewItem(item);
+        resetActionFeedback();
+    };
+
+    const closePreview = () => {
+        if (actionLoading) return;
+
+        setPreviewItem(null);
+        resetActionFeedback();
+    };
+
+    const handleApprove = async () => {
+        if (!previewItem?._id || actionLoading) return;
+
+        try {
+            setApproving(true);
+
+            const data = await approveAnnouncement(previewItem._id);
+
+            if (!data?.announcement) {
+                throw new Error("Updated announcement data was not returned.");
+            }
+
+            setPreviewItem(data.announcement);
+            resetActionFeedback();
+
+            await fetchAnnouncements();
+
+            showSuccess(
+                previewItem.requiresExecutiveReview
+                    ? "Forwarded to Executive"
+                    : "Announcement approved and published",
+                data.message ||
+                (previewItem.requiresExecutiveReview
+                    ? "Announcement forwarded for Executive review."
+                    : "Announcement approved and published successfully.")
+            );
+        } catch (err) {
+            showError(
+                "Review failed",
+                err.message || "Failed to review announcement."
+            );
+        } finally {
+            setApproving(false);
+        }
+    };
+
+    const handleReviewAction = async () => {
+        if (!previewItem?._id || actionLoading) return;
+
+        const note = reviewNote.trim();
+
+        if (!note) {
+            showError(
+                "Feedback required",
+                reviewAction === "reject"
+                    ? "Please provide a reason for rejecting this announcement."
+                    : "Please provide feedback on the changes required."
+            );
+            return;
+        }
+
+        const action = reviewAction;
+
+        try {
+            setApproving(true);
+
+            let data;
+
+            if (action === "request_changes") {
+                data = await requestAnnouncementChanges(previewItem._id, note);
+            } else if (action === "reject") {
+                data = await rejectAnnouncement(previewItem._id, note);
+            } else {
+                throw new Error("Invalid review action.");
+            }
+
+            if (!data?.announcement) {
+                throw new Error("Updated announcement data was not returned.");
+            }
+
+            setPreviewItem(data.announcement);
+            resetActionFeedback();
+
+            await fetchAnnouncements();
+
+            showSuccess(
+                action === "reject"
+                    ? "Announcement rejected"
+                    : "Changes requested",
+                data.message ||
+                (action === "reject"
+                    ? "Announcement rejected successfully."
+                    : "Changes requested successfully.")
+            );
+        } catch (err) {
+            showError(
+                "Review action failed",
+                err.message || "The review action could not be completed."
+            );
+        } finally {
+            setApproving(false);
+        }
+    };
+
+    const handlePublish = async () => {
+        if (!previewItem?._id || actionLoading) return;
+
+        try {
+            setPublishing(true);
+
+            const data = await publishAnnouncement(previewItem._id);
+
+            if (!data?.announcement) {
+                throw new Error("Updated announcement data was not returned.");
+            }
+
+            setPreviewItem(data.announcement);
+            setMoreActionsOpen(false);
+
+            await fetchAnnouncements();
+
+            showSuccess(
+                "Announcement published",
+                data.message || "Announcement published successfully."
+            );
+        } catch (err) {
+            showError(
+                "Publishing failed",
+                err.message || "Failed to publish announcement."
+            );
+        } finally {
+            setPublishing(false);
+        }
+    };
+
+    const handleMoveToDraft = async () => {
+        if (!previewItem?._id || actionLoading) return;
+
+        const confirmed = window.confirm(
+            "Move this announcement back to draft? It will immediately disappear from published announcement feeds."
+        );
+
+        if (!confirmed) return;
+
+        try {
+            setMovingToDraft(true);
+            setMoreActionsOpen(false);
+
+            const data = await moveAnnouncementToDraft(previewItem._id);
+
+            if (!data?.announcement) {
+                throw new Error("Updated announcement data was not returned.");
+            }
+
+            setPreviewItem(data.announcement);
+
+            await fetchAnnouncements();
+
+            showSuccess(
+                "Moved to draft",
+                data.message || "Announcement moved to draft successfully."
+            );
+        } catch (err) {
+            showError(
+                "Unable to move announcement",
+                err.message || "Failed to move announcement to draft."
+            );
+        } finally {
+            setMovingToDraft(false);
+        }
+    };
+
+    const canMoveToDraft = previewItem
+        ? !["draft", "pending_executive_review"].includes(previewItem.status)
+        : false;
+
+    const canReject = previewItem?.status === "pending_pro_review";
+
+    const showMoreActions = canReject || canMoveToDraft;
+
     return (
         <div className="space-y-6">
             {/* Page Header */}
@@ -252,15 +472,16 @@ function AnnouncementsPage() {
 
                 <button
                     type="button"
-                    onClick={() => setEditorOpen(true)}
+                    onClick={() => {
+                        setEditingAnnouncement(null);
+                        setEditorOpen(true);
+                    }}
                     className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-heritage-900 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-heritage-800"
                 >
                     <Plus size={18} />
                     Create Announcement
                 </button>
             </header>
-
-         
 
             {/* Filters */}
             <section className="space-y-3">
@@ -356,14 +577,14 @@ function AnnouncementsPage() {
                     {(searchQuery ||
                         statusFilter !== "all" ||
                         categoryFilter !== "all") && (
-                        <button
-                            type="button"
-                            onClick={resetFilters}
-                            className="text-xs font-medium text-heritage-800 hover:underline"
-                        >
-                            Clear filters
-                        </button>
-                    )}
+                            <button
+                                type="button"
+                                onClick={resetFilters}
+                                className="text-xs font-medium text-heritage-800 hover:underline"
+                            >
+                                Clear filters
+                            </button>
+                        )}
                 </div>
             </section>
 
@@ -449,14 +670,30 @@ function AnnouncementsPage() {
                                         </td>
 
                                         <td className="whitespace-nowrap px-5 py-4 text-right align-middle">
-                                            <button
-                                                type="button"
-                                                onClick={() => setPreviewItem(item)}
-                                                aria-label={`View ${item.title}`}
-                                                className="rounded-lg p-2 text-ink-muted hover:bg-ivory-100 hover:text-heritage-950"
-                                            >
-                                                <Eye size={17} />
-                                            </button>
+                                            <div className="inline-flex items-center gap-2">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => openPreview(item)}
+                                                    aria-label={`View ${item.title}`}
+                                                    title="View announcement"
+                                                    className="rounded-lg p-2 text-ink-muted hover:bg-ivory-100 hover:text-heritage-950"
+                                                >
+                                                    <Eye size={17} />
+                                                </button>
+
+                                                <button
+                                                    type="button"
+                                                    onClick={() => {
+                                                        setEditingAnnouncement(item);
+                                                        setEditorOpen(true);
+                                                    }}
+                                                    aria-label={`Edit ${item.title}`}
+                                                    title="Edit announcement"
+                                                    className="rounded-lg p-2 text-ink-muted transition hover:bg-ivory-100 hover:text-heritage-900"
+                                                >
+                                                    <Pencil size={16} />
+                                                </button>
+                                            </div>
                                         </td>
                                     </tr>
                                 );
@@ -504,12 +741,13 @@ function AnnouncementsPage() {
                     aria-modal="true"
                     aria-labelledby="preview-modal-title"
                     className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-[2px]"
-                    onClick={() => setPreviewItem(null)}
+                    onClick={closePreview}
                 >
                     <div
                         className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-ivory-200 bg-white shadow-xl"
                         onClick={(e) => e.stopPropagation()}
                     >
+                        {/* Modal Header */}
                         <div className="flex items-start justify-between gap-4 border-b border-ivory-200 px-6 py-5">
                             <div>
                                 <h2
@@ -526,13 +764,16 @@ function AnnouncementsPage() {
 
                             <button
                                 type="button"
-                                onClick={() => setPreviewItem(null)}
-                                className="rounded-xl border border-ivory-200 p-2 text-heritage-950 hover:bg-ivory-100"
+                                onClick={closePreview}
+                                disabled={actionLoading}
+                                className="rounded-xl border border-ivory-200 p-2 text-heritage-950 hover:bg-ivory-100 disabled:cursor-not-allowed disabled:opacity-50"
+                                aria-label="Close preview"
                             >
                                 <X size={18} />
                             </button>
                         </div>
 
+                        {/* Modal Content */}
                         <div className="space-y-5 px-6 py-5">
                             <div className="flex items-start gap-4 rounded-2xl border border-ivory-200 p-5">
                                 <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-heritage-800">
@@ -568,6 +809,7 @@ function AnnouncementsPage() {
                                 </div>
                             </div>
 
+                            {/* Announcement Metadata */}
                             <div className="grid grid-cols-1 gap-3 rounded-xl bg-ivory-50/80 px-5 py-4 text-xs text-ink-muted sm:grid-cols-2">
                                 <p>
                                     <span className="font-semibold text-heritage-950">
@@ -612,16 +854,31 @@ function AnnouncementsPage() {
                                     {formatDate(previewItem.submittedAt)}
                                 </p>
 
-                                {previewItem.reviewNote && (
-                                    <p className="sm:col-span-2">
-                                        <span className="font-semibold text-heritage-950">
-                                            Review note:
-                                        </span>{" "}
-                                        {previewItem.reviewNote}
-                                    </p>
-                                )}
+                                {(previewItem.executiveReview?.note ||
+                                    previewItem.reviewNote) && (
+                                        <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 sm:col-span-2">
+                                            <p className="mb-1 font-semibold text-heritage-950">
+                                                Review feedback
+                                            </p>
+
+                                            <p className="leading-relaxed text-amber-900">
+                                                {previewItem.executiveReview?.note ||
+                                                    previewItem.reviewNote}
+                                            </p>
+
+                                            {previewItem.executiveReview?.reviewedAt && (
+                                                <p className="mt-2 text-xs text-amber-800">
+                                                    Executive review:{" "}
+                                                    {formatDate(
+                                                        previewItem.executiveReview.reviewedAt
+                                                    )}
+                                                </p>
+                                            )}
+                                        </div>
+                                    )}
                             </div>
 
+                            {/* Announcement Image */}
                             {previewItem.image?.url && (
                                 <div>
                                     <p className="mb-2 text-sm font-semibold text-heritage-950">
@@ -636,6 +893,7 @@ function AnnouncementsPage() {
                                 </div>
                             )}
 
+                            {/* Attachments */}
                             {previewItem.documents?.length > 0 && (
                                 <div className="space-y-2">
                                     <h4 className="text-sm font-semibold text-heritage-950">
@@ -657,24 +915,250 @@ function AnnouncementsPage() {
                             )}
                         </div>
 
-                        <div className="flex justify-end border-t border-ivory-200 px-6 py-4">
-                            <button
-                                type="button"
-                                onClick={() => setPreviewItem(null)}
-                                className="rounded-xl bg-heritage-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-heritage-800"
-                            >
-                                Close
-                            </button>
+                        {/* Modal Footer */}
+                        <div className="space-y-4 border-t border-ivory-200 px-5 py-4 sm:px-6">
+                            {/* Review Feedback Form */}
+                            {reviewAction &&
+                                previewItem.status === "pending_pro_review" && (
+                                    <div className="space-y-3 rounded-xl border border-ivory-200 bg-ivory-50/70 p-4">
+                                        <div>
+                                            <h4 className="text-sm font-semibold text-heritage-950">
+                                                {reviewAction === "reject"
+                                                    ? "Reason for rejection"
+                                                    : "Changes required"}
+                                            </h4>
+
+                                            <p className="mt-1 text-xs text-ink-muted">
+                                                {reviewAction === "reject"
+                                                    ? "Explain why this announcement is being rejected."
+                                                    : "Give the Year Set Leader clear feedback on what needs to be corrected."}
+                                            </p>
+                                        </div>
+
+                                        <textarea
+                                            value={reviewNote}
+                                            onChange={(e) => setReviewNote(e.target.value)}
+                                            rows={4}
+                                            maxLength={2000}
+                                            placeholder={
+                                                reviewAction === "reject"
+                                                    ? "Enter the reason for rejection..."
+                                                    : "Describe the changes required..."
+                                            }
+                                            disabled={actionLoading}
+                                            className="w-full resize-y rounded-xl border border-ivory-200 bg-white px-3.5 py-3 text-sm text-heritage-950 outline-none focus:border-heritage-800/50 focus:ring-2 focus:ring-heritage-800/10 disabled:opacity-60"
+                                        />
+
+                                        <div className="flex flex-wrap justify-end gap-2">
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    setReviewAction("");
+                                                    setReviewNote("");
+                                                }}
+                                                disabled={actionLoading}
+                                                className="rounded-xl border border-ivory-200 bg-white px-4 py-2 text-xs font-semibold text-heritage-950 hover:bg-ivory-100 disabled:opacity-50"
+                                            >
+                                                Cancel
+                                            </button>
+
+                                            <button
+                                                type="button"
+                                                onClick={handleReviewAction}
+                                                disabled={
+                                                    actionLoading || !reviewNote.trim()
+                                                }
+                                                className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60 ${reviewAction === "reject"
+                                                        ? "bg-red-700 hover:bg-red-800"
+                                                        : "bg-heritage-900 hover:bg-heritage-800"
+                                                    }`}
+                                            >
+                                                {approving ? (
+                                                    <LoaderCircle
+                                                        size={15}
+                                                        className="animate-spin"
+                                                    />
+                                                ) : reviewAction === "reject" ? (
+                                                    <Ban size={15} />
+                                                ) : (
+                                                    <MessageSquareText size={15} />
+                                                )}
+
+                                                {approving
+                                                    ? "Processing..."
+                                                    : reviewAction === "reject"
+                                                        ? "Confirm Rejection"
+                                                        : "Send Feedback"}
+                                            </button>
+                                        </div>
+                                    </div>
+                                )}
+
+                            {/* Action Buttons */}
+                            <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
+                                <button
+                                    type="button"
+                                    onClick={closePreview}
+                                    disabled={actionLoading}
+                                    className="rounded-xl border border-ivory-200 px-5 py-2.5 text-sm font-semibold text-heritage-950 hover:bg-ivory-100 disabled:cursor-not-allowed disabled:opacity-50"
+                                >
+                                    Close
+                                </button>
+
+                                <div className="flex flex-wrap items-center justify-end gap-2">
+                                    {/* PRO Review Actions */}
+                                    {previewItem.status === "pending_pro_review" &&
+                                        !reviewAction && (
+                                            <>
+                                                <button
+                                                    type="button"
+                                                    onClick={() =>
+                                                        setReviewAction("request_changes")
+                                                    }
+                                                    disabled={actionLoading}
+                                                    className="inline-flex items-center justify-center gap-2 rounded-xl border border-heritage-200 bg-white px-4 py-2.5 text-sm font-semibold text-heritage-900 hover:bg-ivory-50 disabled:opacity-50"
+                                                >
+                                                    <MessageSquareText size={16} />
+                                                    Request Changes
+                                                </button>
+
+                                                <button
+                                                    type="button"
+                                                    onClick={handleApprove}
+                                                    disabled={actionLoading}
+                                                    className="inline-flex items-center justify-center gap-2 rounded-xl bg-heritage-900 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-heritage-800 disabled:cursor-not-allowed disabled:opacity-60"
+                                                >
+                                                    {approving ? (
+                                                        <LoaderCircle
+                                                            size={17}
+                                                            className="animate-spin"
+                                                        />
+                                                    ) : (
+                                                        <CheckCircle2 size={17} />
+                                                    )}
+
+                                                    {approving
+                                                        ? "Processing..."
+                                                        : previewItem.requiresExecutiveReview
+                                                            ? "Forward to Executive"
+                                                            : "Approve & Publish"}
+                                                </button>
+                                            </>
+                                        )}
+
+                                    {/* Publish only after approval */}
+                                    {previewItem.status === "approved" && (
+                                        <button
+                                            type="button"
+                                            onClick={handlePublish}
+                                            disabled={actionLoading}
+                                            className="inline-flex items-center justify-center gap-2 rounded-xl bg-heritage-900 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-heritage-800 disabled:cursor-not-allowed disabled:opacity-60"
+                                        >
+                                            {publishing ? (
+                                                <LoaderCircle
+                                                    size={17}
+                                                    className="animate-spin"
+                                                />
+                                            ) : (
+                                                <Send size={17} />
+                                            )}
+
+                                            {publishing
+                                                ? "Publishing..."
+                                                : "Publish Announcement"}
+                                        </button>
+                                    )}
+
+                                    {/* Secondary Actions */}
+                                    {showMoreActions && (
+                                        <div className="relative">
+                                            <button
+                                                type="button"
+                                                onClick={() =>
+                                                    setMoreActionsOpen((current) => !current)
+                                                }
+                                                disabled={actionLoading}
+                                                aria-expanded={moreActionsOpen}
+                                                aria-label="More announcement actions"
+                                                className="inline-flex items-center justify-center gap-2 rounded-xl border border-ivory-200 bg-white px-3.5 py-2.5 text-sm font-semibold text-heritage-950 transition hover:bg-ivory-50 disabled:opacity-50"
+                                            >
+                                                <MoreHorizontal size={18} />
+                                                More
+                                                <ChevronDown size={14} />
+                                            </button>
+
+                                            {moreActionsOpen && (
+                                                <>
+                                                    <button
+                                                        type="button"
+                                                        aria-label="Close actions menu"
+                                                        className="fixed inset-0 z-10 cursor-default"
+                                                        onClick={() =>
+                                                            setMoreActionsOpen(false)
+                                                        }
+                                                    />
+
+                                                    <div className="absolute bottom-full right-0 z-20 mb-2 min-w-48 overflow-hidden rounded-xl border border-ivory-200 bg-white p-1.5 shadow-xl">
+                                                        {canReject && (
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => {
+                                                                    setReviewAction("reject");
+                                                                    setReviewNote("");
+                                                                    setMoreActionsOpen(false);
+                                                                }}
+                                                                className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-red-700 transition hover:bg-red-50"
+                                                            >
+                                                                <Ban size={16} />
+                                                                Reject announcement
+                                                            </button>
+                                                        )}
+
+                                                        {canMoveToDraft && (
+                                                            <button
+                                                                type="button"
+                                                                onClick={handleMoveToDraft}
+                                                                disabled={actionLoading}
+                                                                className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-amber-800 transition hover:bg-amber-50 disabled:opacity-50"
+                                                            >
+                                                                {movingToDraft ? (
+                                                                    <LoaderCircle
+                                                                        size={16}
+                                                                        className="animate-spin"
+                                                                    />
+                                                                ) : (
+                                                                    <Save size={16} />
+                                                                )}
+
+                                                                {movingToDraft
+                                                                    ? "Moving to Draft..."
+                                                                    : "Move to Draft"}
+                                                            </button>
+                                                        )}
+                                                    </div>
+                                                </>
+                                            )}
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </div>
             )}
 
+            {/* Create / Edit Announcement Modal */}
             {editorOpen && (
                 <CreateAnnouncementModal
-                    onClose={() => setEditorOpen(false)}
+                    announcement={editingAnnouncement}
+                    onClose={() => {
+                        setEditorOpen(false);
+                        setEditingAnnouncement(null);
+                    }}
                     onSuccess={() => {
                         setEditorOpen(false);
+                        setEditingAnnouncement(null);
+                        setPreviewItem(null);
                         fetchAnnouncements();
                     }}
                 />

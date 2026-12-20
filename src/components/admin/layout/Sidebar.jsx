@@ -55,7 +55,7 @@ const MEMBERS_NAV = [
 const CONTENT_NAV = [
   {
     label: "Set updates",
-    to: "/dashboard/admin/approvals",
+    to: "/dashboard/admin/set-update",
     icon: Megaphone,
     roles: ["yearSetLeader"],
   },
@@ -65,6 +65,12 @@ const CONTENT_NAV = [
     to: "/dashboard/admin/announcement",
     icon: Megaphone,
     roles: ["pro"],
+  },
+   {
+    label: "approvals",
+    to: "/dashboard/admin/approvals",
+    icon: Megaphone,
+    roles: ["executive"],
   },
   {
     label: "Media",

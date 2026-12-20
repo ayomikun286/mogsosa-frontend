@@ -7,7 +7,7 @@ function RequirementsNotice({
   description = "Your full name, an email address, a phone number, your graduating year, your country of residence.",
   extraDetails = "We never ask for your date of birth or home address. Having these ready makes graduating set verification faster once you submit.",
   faqLabel = "More questions? Read the FAQ",
-  faqTo = "/faq",
+  faqTo = "/faqs",
   defaultOpen = false,
   className = "",
 }) {
