@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import {
-  FlaskConical,
   Calendar,
   CalendarPlus,
   Clock,
@@ -18,6 +17,7 @@ import {
   Share2,
   Check,
 } from "lucide-react";
+
 import Container from "../../components/public/layout/Container.jsx";
 
 function escapeIcsText(value = "") {
@@ -26,6 +26,16 @@ function escapeIcsText(value = "") {
     .replace(/;/g, "\\;")
     .replace(/,/g, "\\,")
     .replace(/\r?\n/g, "\\n");
+}
+
+function formatIcsDate(value) {
+  if (!value) return "";
+
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) return "";
+
+  return date.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
 }
 
 function EventDetailSection({
@@ -37,7 +47,14 @@ function EventDetailSection({
   const [copied, setCopied] = useState(false);
 
   const pageUrl =
-    typeof window !== "undefined" ? window.location.href : "https://mogsosa.org";
+    typeof window !== "undefined"
+      ? window.location.href
+      : "https://mogsosa.org";
+
+  const startIsoUtc = formatIcsDate(eventItem.startAt);
+  const endIsoUtc = formatIcsDate(eventItem.endAt);
+
+  const hasValidCalendarDates = Boolean(startIsoUtc && endIsoUtc);
 
   const handleCopyLink = async () => {
     try {
@@ -68,9 +85,9 @@ function EventDetailSection({
   };
 
   const handleDownloadIcs = () => {
-    const dtStart = eventItem.startIsoUtc || "20270220T090000Z";
-    const dtEnd = eventItem.endIsoUtc || "20270220T130000Z";
-    const uid = `${eventItem.id || "mogsosa-event"}@mogsosa.org`;
+    if (!hasValidCalendarDates) return;
+
+    const uid = `${eventItem.id || eventItem._id}@mogsosa.org`;
 
     const icsLines = [
       "BEGIN:VCALENDAR",
@@ -79,38 +96,48 @@ function EventDetailSection({
       "CALSCALE:GREGORIAN",
       "BEGIN:VEVENT",
       `UID:${uid}`,
-      `DTSTAMP:${dtStart}`,
-      `DTSTART:${dtStart}`,
-      `DTEND:${dtEnd}`,
+      `DTSTAMP:${formatIcsDate(new Date())}`,
+      `DTSTART:${startIsoUtc}`,
+      `DTEND:${endIsoUtc}`,
       `SUMMARY:${escapeIcsText(eventItem.title)}`,
-      `DESCRIPTION:${escapeIcsText(`${eventItem.summary}\n\n${pageUrl}`)}`,
-      `LOCATION:${escapeIcsText(eventItem.venueLabel || eventItem.locationLabel)}`,
+      `DESCRIPTION:${escapeIcsText(
+        `${eventItem.summary || ""}\n\n${pageUrl}`
+      )}`,
+      `LOCATION:${escapeIcsText(
+        eventItem.venueLabel || eventItem.locationLabel || ""
+      )}`,
       "END:VEVENT",
       "END:VCALENDAR",
     ].join("\r\n");
 
-    const blob = new Blob([icsLines], { type: "text/calendar;charset=utf-8" });
+    const blob = new Blob([icsLines], {
+      type: "text/calendar;charset=utf-8",
+    });
+
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
+
     link.href = url;
     link.download = `${eventItem.slug || "mogsosa-event"}.ics`;
+
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+
     URL.revokeObjectURL(url);
   };
 
   const googleCalendarUrl = (() => {
-    const dates = `${eventItem.startIsoUtc || "20270220T090000Z"}/${
-      eventItem.endIsoUtc || "20270220T130000Z"
-    }`;
+    if (!hasValidCalendarDates) return null;
+
     const params = new URLSearchParams({
       action: "TEMPLATE",
-      text: eventItem.title,
-      dates,
-      details: `${eventItem.summary}\n\nMore details: ${pageUrl}`,
+      text: eventItem.title || "",
+      dates: `${startIsoUtc}/${endIsoUtc}`,
+      details: `${eventItem.summary || ""}\n\nMore details: ${pageUrl}`,
       location: eventItem.venueLabel || eventItem.locationLabel || "",
     });
+
     return `https://calendar.google.com/calendar/render?${params.toString()}`;
   })();
 
@@ -119,8 +146,10 @@ function EventDetailSection({
   )}`;
 
   const emailShareUrl = `mailto:?subject=${encodeURIComponent(
-    eventItem.title
-  )}&body=${encodeURIComponent(`${eventItem.summary}\n\n${pageUrl}`)}`;
+    eventItem.title || ""
+  )}&body=${encodeURIComponent(
+    `${eventItem.summary || ""}\n\n${pageUrl}`
+  )}`;
 
   const metadataRows = [
     {
@@ -133,13 +162,13 @@ function EventDetailSection({
       id: "time",
       icon: Clock,
       label: "Time",
-      value: eventItem.timeLabel || "10:00–14:00 WAT (Nigerian time)",
+      value: eventItem.timeLabel,
     },
     {
       id: "format",
-      icon: MapPin,
+      icon: Globe,
       label: "Format",
-      value: eventItem.formatLabel || "In person and online",
+      value: eventItem.formatLabel,
     },
     {
       id: "venue",
@@ -151,9 +180,7 @@ function EventDetailSection({
       id: "joining-online",
       icon: Globe,
       label: "Joining online",
-      value:
-        eventItem.joiningOnlineLabel ||
-        "The online meeting link appears on this page for verified members.",
+      value: eventItem.joiningOnlineLabel,
     },
     {
       id: "open-to",
@@ -161,21 +188,18 @@ function EventDetailSection({
       label: "Open to",
       value: eventItem.openToLabel || "Public",
     },
-  ];
+  ].filter((row) => row.value);
 
-  const capacity = eventItem.capacity ?? 250;
-  const placesTaken = eventItem.placesTaken ?? 0;
+  const showRegistration =
+    eventItem.registrationEnabled === true &&
+    eventItem.status === "upcoming";
 
   return (
     <section className="py-12 lg:px-12 sm:py-16 bg-ivory-50">
       <Container size="wide">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
-          {/* Left Column (7 cols): Demo Banner, About, Programme & Footer Actions */}
+          {/* Left Column */}
           <div className="lg:col-span-7 space-y-9">
-            {/* Demonstration Content Banner */}
-         
-
-            {/* Programme Schedule Card + Footnote */}
             {eventItem.programme?.length > 0 && (
               <div className="space-y-3.5">
                 <h2 className="font-heading text-2xl sm:text-3xl font-semibold tracking-tight text-heritage-950">
@@ -191,6 +215,7 @@ function EventDetailSection({
                       <span className="w-12 shrink-0 text-sm sm:text-base font-semibold text-heritage-800 tabular-nums">
                         {slot.time}
                       </span>
+
                       <span className="text-sm sm:text-base text-heritage-950">
                         {slot.item}
                       </span>
@@ -198,15 +223,15 @@ function EventDetailSection({
                   ))}
                 </div>
 
-                {eventItem.programmeFootnote && (
+                {eventItem.programmeNote && (
                   <p className="text-xs sm:text-sm text-ink-muted">
-                    {eventItem.programmeFootnote}
+                    {eventItem.programmeNote}
                   </p>
                 )}
               </div>
             )}
 
-            {/* Bottom Divider + Back to Events & Multi-Channel Share Controls */}
+            {/* Back and Share Controls */}
             <div className="border-t border-ivory-300/80 pt-6 flex flex-wrap items-center justify-between gap-4">
               <Link
                 to={backTo}
@@ -269,33 +294,41 @@ function EventDetailSection({
             </div>
           </div>
 
-          {/* Right Column (5 cols): Metadata Card, Joining Link Lock Notice, Add to Calendar & Registration */}
+          {/* Right Column */}
           <aside className="lg:col-span-5 space-y-5">
-            {/* 1. Structured Event Metadata Card */}
-            <div className="rounded-2xl border border-ivory-300/80 bg-white px-6 py-2 sm:px-7 shadow-2xs divide-y divide-ivory-200/90">
-              {metadataRows.map((row) => {
-                const IconComponent = row.icon;
-                return (
-                  <div key={row.id} className="flex items-start gap-3.5 py-4.5">
-                    <IconComponent
-                      size={18}
-                      strokeWidth={1.9}
-                      className="mt-0.5 shrink-0 text-heritage-800"
-                    />
-                    <div className="min-w-0 space-y-0.5">
-                      <p className="text-xs sm:text-sm text-ink-muted">
-                        {row.label}
-                      </p>
-                      <p className="text-sm sm:text-base font-semibold text-heritage-950 leading-snug">
-                        {row.value}
-                      </p>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
+            {/* Event Metadata */}
+            {metadataRows.length > 0 && (
+              <div className="rounded-2xl border border-ivory-300/80 bg-white px-6 py-2 sm:px-7 shadow-2xs divide-y divide-ivory-200/90">
+                {metadataRows.map((row) => {
+                  const IconComponent = row.icon;
 
-            {/* 2. Locked Online Joining Link Box */}
+                  return (
+                    <div
+                      key={row.id}
+                      className="flex items-start gap-3.5 py-4.5"
+                    >
+                      <IconComponent
+                        size={18}
+                        strokeWidth={1.9}
+                        className="mt-0.5 shrink-0 text-heritage-800"
+                      />
+
+                      <div className="min-w-0 space-y-0.5">
+                        <p className="text-xs sm:text-sm text-ink-muted">
+                          {row.label}
+                        </p>
+
+                        <p className="text-sm sm:text-base font-semibold text-heritage-950 leading-snug">
+                          {row.value}
+                        </p>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* Locked Online Joining Notice */}
             {eventItem.joiningLockNotice && (
               <div className="rounded-2xl border border-ivory-300/80 bg-[#fcfaf7] px-6 py-5 shadow-2xs flex items-start gap-3">
                 <Lock
@@ -303,48 +336,52 @@ function EventDetailSection({
                   strokeWidth={2}
                   className="mt-0.5 shrink-0 text-ink-muted"
                 />
+
                 <p className="text-xs sm:text-sm leading-relaxed text-ink-muted">
                   {eventItem.joiningLockNotice}
                 </p>
               </div>
             )}
 
-            {/* 3. Add to Your Calendar Card */}
-            <div className="rounded-2xl border border-ivory-300/80 bg-white p-6 sm:p-7 shadow-2xs space-y-4">
-              <div className="flex items-center gap-2.5 text-heritage-950">
-                <CalendarPlus
-                  size={20}
-                  strokeWidth={2}
-                  className="text-heritage-800"
-                />
-                <h2 className="font-heading text-lg sm:text-xl font-semibold">
-                  Add to your calendar
-                </h2>
-              </div>
+            {/* Calendar */}
+            {hasValidCalendarDates && (
+              <div className="rounded-2xl border border-ivory-300/80 bg-white p-6 sm:p-7 shadow-2xs space-y-4">
+                <div className="flex items-center gap-2.5 text-heritage-950">
+                  <CalendarPlus
+                    size={20}
+                    strokeWidth={2}
+                    className="text-heritage-800"
+                  />
 
-              <button
-                type="button"
-                onClick={handleDownloadIcs}
-                className="flex w-full items-center justify-center gap-2 rounded-xl border border-ivory-300 bg-[#f6f1e7] px-4 py-3 text-sm font-semibold text-heritage-950 transition-colors hover:bg-[#ede6d7] cursor-pointer"
-              >
-                <Download size={16} strokeWidth={2} />
-                <span>Download calendar file (.ics)</span>
-              </button>
+                  <h2 className="font-heading text-lg sm:text-xl font-semibold">
+                    Add to your calendar
+                  </h2>
+                </div>
 
-              <div className="text-center">
-                <a
-                  href={googleCalendarUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-block text-xs sm:text-sm font-semibold text-heritage-950 transition-colors hover:text-heritage-800 hover:underline underline-offset-4"
+                <button
+                  type="button"
+                  onClick={handleDownloadIcs}
+                  className="flex w-full items-center justify-center gap-2 rounded-xl border border-ivory-300 bg-[#f6f1e7] px-4 py-3 text-sm font-semibold text-heritage-950 transition-colors hover:bg-[#ede6d7] cursor-pointer"
                 >
-                  Add to Google Calendar
-                </a>
-              </div>
-            </div>
+                  <Download size={16} strokeWidth={2} />
+                  <span>Download calendar file (.ics)</span>
+                </button>
 
-            {/* 4. Soft-Rose Registration Card */}
-            {eventItem.status === "upcoming" && (
+                <div className="text-center">
+                  <a
+                    href={googleCalendarUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-block text-xs sm:text-sm font-semibold text-heritage-950 transition-colors hover:text-heritage-800 hover:underline underline-offset-4"
+                  >
+                    Add to Google Calendar
+                  </a>
+                </div>
+              </div>
+            )}
+
+            {/* Registration */}
+            {showRegistration && (
               <div className="rounded-2xl border border-rose-200/80 bg-[#fbf1f0] p-6 sm:p-7 shadow-2xs space-y-4">
                 <div className="flex items-center gap-2.5 text-heritage-950">
                   <Ticket
@@ -352,6 +389,7 @@ function EventDetailSection({
                     strokeWidth={2}
                     className="text-heritage-800"
                   />
+
                   <h2 className="font-heading text-lg sm:text-xl font-semibold">
                     Registration
                   </h2>
@@ -359,11 +397,18 @@ function EventDetailSection({
 
                 <div className="space-y-1">
                   <p className="text-sm sm:text-base text-ink-muted">
-                    Replies are open to verified members.
+                    {eventItem.registrationNote ||
+                      "Registration is available for this event."}
                   </p>
-                  <p className="text-xs sm:text-sm text-ink-muted">
-                    {placesTaken} of {capacity} places taken
-                  </p>
+
+                  {eventItem.registrationDeadline && (
+                    <p className="text-xs sm:text-sm text-ink-muted">
+                      Registration deadline:{" "}
+                      {new Date(
+                        eventItem.registrationDeadline
+                      ).toLocaleDateString("en-GB")}
+                    </p>
+                  )}
                 </div>
 
                 <div className="pt-1">

@@ -83,26 +83,26 @@ const CONTENT_NAV = [
     label: "Media",
     to: "/dashboard/admin/media",
     icon: Archive,
-    roles: ["admin", "executive", "pro", "yearSetLeader"],
+    roles: [ "executive", "pro", "yearSetLeader"],
   },
   {
     label: "Events",
     to: "/dashboard/admin/events",
     icon: Calendar,
-    roles: ["admin", "executive", "pro", "yearSetLeader"],
+    roles: ["executive", "pro", "yearSetLeader"],
   },
-  {
-    label: "Projects",
-    to: "/dashboard/admin/projects",
-    icon: Sprout,
-    badge: "Planned",
-    roles: ["admin", "executive"],
-  },
+  // {
+  //   label: "Projects",
+  //   to: "/dashboard/admin/projects",
+  //   icon: Sprout,
+  //   badge: "Planned",
+  //   roles: ["executive"],
+  // },
   {
     label: "Heritage",
-    to: "/dashboard/admin/heritage",
+    to: "/dashboard/admin/heritage-archive",
     icon: Archive,
-    roles: ["admin", "executive", "pro"],
+    roles: ["executive", "pro", "yearSetLeader"],
   },
 ];
 
@@ -119,12 +119,12 @@ const GOVERNANCE_NAV = [
     icon: FileText,
     roles: ["admin", "executive"],
   },
-  {
-    label: "Reports",
-    to: "/dashboard/admin/reports",
-    icon: BarChart2,
-    roles: ["executive",],
-  },
+  // {
+  //   label: "Reports",
+  //   to: "/dashboard/admin/reports",
+  //   icon: BarChart2,
+  //   roles: ["executive",],
+  // },
 ];
 
 function NavSection({ title, items, onNavigate }) {

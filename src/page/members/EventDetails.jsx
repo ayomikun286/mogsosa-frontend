@@ -1,145 +1,352 @@
-import React, { useMemo, useState } from "react";
+
+import React, { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import {
   AlertTriangle,
-  CheckCircle2,
-  FlaskConical,
   Calendar,
   Clock,
   MapPin,
   Globe,
   Users,
   Download,
-  Ticket,
-  XCircle,
   ArrowLeft,
   Link2,
   MessageCircle,
   Mail,
   Share2,
   Check,
+  FileText,
+  ExternalLink,
+  Video
 } from "lucide-react";
 
-const EVENTS_BY_ID = {
-  "evt-agm-2027": {
-    id: "evt-agm-2027",
-    title: "Example: Annual General Meeting",
-    subtitle:
-      "An example of a national general meeting, held in person with an online option for members abroad.",
-    statusLabel: "Upcoming",
-    registrationLabel: "Registration open",
-    isDemo: true,
-    demoNotice: "This is a demonstration event, not an official MOGSOSA event.",
-    aboutParagraphs: [
-      "This is a demonstration event. It shows how a general meeting will be presented, with programme, venue and online access details.",
-      "Members will find the agenda and previous minutes in the documents area before the meeting.",
-    ],
-    programme: [
-      { time: "10:00", item: "Arrival and registration" },
-      { time: "10:30", item: "Opening prayer and welcome" },
-      { time: "11:00", item: "Officers' reports" },
-      { time: "12:30", item: "Questions and discussion" },
-      { time: "13:30", item: "Closing remarks" },
-    ],
-    programmeNote: "Programme times are subject to change.",
-    dateLabel: "20 February 2027",
-    timeLabel: "10:00–14:00 WAT (Nigerian time)",
-    formatLabel: "In person and online",
-    venueLabel: "Venue to be confirmed",
-    joiningOnlineNote:
-      "The online meeting link appears on this page for verified members.",
-    openToLabel: "Public",
-    joiningLink: "https://meet.example.org/mogsosa-demo",
-    joiningInstructions: "Join five minutes early and use your full name. (Example details.)",
-    joiningWarning: "For you only. Please do not share it (demonstration link).",
-    registrationNote: "Replies are open to verified members.",
-    initialAttending: true,
-    initialTakenPlaces: 1,
-    capacity: 250,
-    calendarStart: "20270220T090000Z",
-    calendarEnd: "20270220T130000Z",
-  },
+import { getMemberEventBySlug } from "../../services/admin/eventService.js";
+
+// -----------------------------
+// Formatting helpers
+// -----------------------------
+
+const getDateFormatter = (timezone) =>
+  new Intl.DateTimeFormat("en-GB", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: timezone || "Africa/Lagos",
+  });
+
+const getTimeFormatter = (timezone) =>
+  new Intl.DateTimeFormat("en-GB", {
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: timezone || "Africa/Lagos",
+  });
+
+const formatDate = (date, timezone) => {
+  if (!date) return "Date unavailable";
+
+  return getDateFormatter(timezone).format(new Date(date));
 };
 
-function buildGoogleCalendarUrl(event) {
-  const title = encodeURIComponent(event.title);
-  const details = encodeURIComponent(event.subtitle || "");
-  const location = encodeURIComponent(event.venueLabel || event.joiningLink || "");
-  return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${title}&dates=${event.calendarStart}/${event.calendarEnd}&details=${details}&location=${location}`;
-}
+const formatTime = (date, timezone) => {
+  if (!date) return "";
 
-function downloadIcsFile(event) {
+  return getTimeFormatter(timezone).format(new Date(date));
+};
+
+const formatDateRange = (event) => {
+  const start = formatDate(event.startAt, event.timezone);
+  const end = formatDate(event.endAt, event.timezone);
+
+  return start === end ? start : `${start} – ${end}`;
+};
+
+const formatTimeRange = (event) => {
+  const start = formatTime(event.startAt, event.timezone);
+  const end = formatTime(event.endAt, event.timezone);
+
+  return `${start} – ${end} (${event.timezone || "Africa/Lagos"})`;
+};
+
+const getFormatLabel = (format) => {
+  const labels = {
+    in_person: "In person",
+    virtual: "Virtual",
+    hybrid: "In person and online",
+  };
+
+  return labels[format] || "Not specified";
+};
+
+const getAudienceLabel = (audience) => {
+  const labels = {
+    everyone: "Public",
+    verified_members: "Verified members",
+    class_set: "Selected Class Sets",
+    executive_only: "Executive members",
+  };
+
+  return labels[audience] || "Not specified";
+};
+
+const getVenueLabel = (event) => {
+  if (event.format === "virtual") {
+    return "Online event";
+  }
+
+  const venueName = event.venue?.name?.trim();
+  const venueAddress = event.venue?.address?.trim();
+
+  if (venueName && venueAddress) {
+    return `${venueName}, ${venueAddress}`;
+  }
+
+  return venueName || venueAddress || "Venue not specified";
+};
+
+const getOnlineMeetingLabel = (event) => {
+  if (event.format === "in_person") {
+    return "This event takes place in person.";
+  }
+
+  const providers = {
+    zoom: "Zoom",
+    google_meet: "Google Meet",
+    microsoft_teams: "Microsoft Teams",
+    other: "Online meeting",
+  };
+
+  const provider = providers[event.onlineMeeting?.provider];
+
+  return provider
+    ? `${provider} joining details are available to verified members.`
+    : "Online joining details are available to verified members.";
+};
+
+const getEventStatusLabel = (event) => {
+  const endDate = new Date(event.endAt);
+
+  return endDate < new Date() ? "Past event" : "Upcoming";
+};
+
+const getResourceTypeLabel = (type) => {
+  const labels = {
+    agenda: "Agenda",
+    minutes: "Meeting minutes",
+    recording: "Recording",
+    other: "Other resource",
+  };
+
+  return labels[type] || "Event resource";
+};
+
+
+const escapeIcsText = (value = "") =>
+  String(value)
+    .replace(/\\/g, "\\\\")
+    .replace(/\n/g, "\\n")
+    .replace(/,/g, "\\,")
+    .replace(/;/g, "\\;");
+
+const formatIcsDate = (date) =>
+  new Date(date)
+    .toISOString()
+    .replace(/[-:]/g, "")
+    .replace(/\.\d{3}/, "");
+
+const buildGoogleCalendarUrl = (event) => {
+  const title = encodeURIComponent(event.title);
+  const details = encodeURIComponent(
+    event.subtitle || event.description || ""
+  );
+
+  const location = encodeURIComponent(
+    event.format === "virtual" ? "Online event" : getVenueLabel(event)
+  );
+
+  const dates = `${formatIcsDate(event.startAt)}/${formatIcsDate(
+    event.endAt
+  )}`;
+
+  return (
+    `https://calendar.google.com/calendar/render` +
+    `?action=TEMPLATE&text=${title}&dates=${dates}` +
+    `&details=${details}&location=${location}`
+  );
+};
+
+const downloadIcsFile = (event) => {
   const icsContent = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
     "PRODID:-//MOGSOSA//Member Portal//EN",
     "BEGIN:VEVENT",
-    `UID:${event.id}@mogsosa.org`,
-    `DTSTAMP:20261217T000000Z`,
-    `DTSTART:${event.calendarStart}`,
-    `DTEND:${event.calendarEnd}`,
-    `SUMMARY:${event.title}`,
-    `DESCRIPTION:${(event.subtitle || "").replace(/\n/g, "\\n")}`,
-    `LOCATION:${event.venueLabel || event.joiningLink || ""}`,
+    `UID:${event.slug}@mogsosa.org`,
+    `DTSTAMP:${formatIcsDate(new Date())}`,
+    `DTSTART:${formatIcsDate(event.startAt)}`,
+    `DTEND:${formatIcsDate(event.endAt)}`,
+    `SUMMARY:${escapeIcsText(event.title)}`,
+    `DESCRIPTION:${escapeIcsText(
+      event.subtitle || event.description || ""
+    )}`,
+    `LOCATION:${escapeIcsText(
+      event.format === "virtual" ? "Online event" : getVenueLabel(event)
+    )}`,
     "END:VEVENT",
     "END:VCALENDAR",
   ].join("\r\n");
 
-  const blob = new Blob([icsContent], { type: "text/calendar;charset=utf-8" });
+  const blob = new Blob([icsContent], {
+    type: "text/calendar;charset=utf-8",
+  });
+
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
+
   link.href = url;
-  link.download = `${event.id}.ics`;
+  link.download = `${event.slug}.ics`;
+
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
+
   URL.revokeObjectURL(url);
-}
+};
 
-function EventDetails({ eventsMap = EVENTS_BY_ID, defaultEventId = "evt-agm-2027" }) {
-  const { eventId } = useParams();
-  const event = useMemo(
-    () => eventsMap[eventId] || eventsMap[defaultEventId] || Object.values(eventsMap)[0],
-    [eventsMap, eventId, defaultEventId]
-  );
+// -----------------------------
+// Event Details
+// -----------------------------
 
-  const [isAttending, setIsAttending] = useState(Boolean(event.initialAttending));
-  const [takenPlaces, setTakenPlaces] = useState(event.initialTakenPlaces ?? 1);
+function EventDetails() {
+  const { slug } = useParams();
+
+  const [event, setEvent] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
   const [copiedLink, setCopiedLink] = useState(false);
 
-  const shareUrl = useMemo(
-    () => `${window.location.origin}/dashboard/member/events/${event.id}`,
-    [event.id]
-  );
+  useEffect(() => {
+    let isMounted = true;
+
+    const fetchEvent = async () => {
+      try {
+        setLoading(true);
+        setError("");
+        setEvent(null);
+
+        if (!slug) {
+          throw new Error("Event slug is missing.");
+        }
+
+        const response = await getMemberEventBySlug(slug);
+
+        if (!response?.event) {
+          throw new Error("Event details could not be found.");
+        }
+
+        if (isMounted) {
+          setEvent(response.event);
+        }
+      } catch (err) {
+        if (isMounted) {
+          setError(
+            err.message || "Unable to load event details. Please try again."
+          );
+        }
+      } finally {
+        if (isMounted) {
+          setLoading(false);
+        }
+      }
+    };
+
+    fetchEvent();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [slug]);
+
+  const shareUrl = useMemo(() => {
+    if (!event?.slug) return "";
+
+    return `${window.location.origin}/dashboard/member/events/${event.slug}`;
+  }, [event?.slug]);
 
   const shareLinks = useMemo(() => {
+    if (!event || !shareUrl) return {};
+
     const encodedUrl = encodeURIComponent(shareUrl);
     const encodedText = encodeURIComponent(`${event.title} - MOGSOSA`);
+
     return {
       whatsapp: `https://wa.me/?text=${encodedText}%20${encodedUrl}`,
       email: `mailto:?subject=${encodedText}&body=${encodedText}%0A${encodedUrl}`,
     };
-  }, [event.title, shareUrl]);
+  }, [event, shareUrl]);
 
   const handleCopyLink = async () => {
     try {
       await navigator.clipboard.writeText(shareUrl);
       setCopiedLink(true);
+
       window.setTimeout(() => setCopiedLink(false), 2000);
     } catch {
       setCopiedLink(false);
     }
   };
 
-  const handleToggleAttendance = () => {
-    if (isAttending) {
-      setIsAttending(false);
-      setTakenPlaces((prev) => Math.max(0, prev - 1));
-    } else {
-      setIsAttending(true);
-      setTakenPlaces((prev) => Math.min(event.capacity, prev + 1));
-    }
-  };
+  // -----------------------------
+  // Loading state
+  // -----------------------------
+
+  if (loading) {
+    return (
+      <div className="flex min-h-[300px] items-center justify-center">
+        <div className="text-center space-y-3">
+          <div className="mx-auto h-8 w-8 animate-spin rounded-full border-2 border-ivory-300 border-t-heritage-800" />
+          <p className="text-sm text-ink-muted">
+            Loading event details...
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  // -----------------------------
+  // Error state
+  // -----------------------------
+
+  if (error || !event) {
+    return (
+      <div className="rounded-2xl border border-red-200 bg-[#fdf7f6] p-6 space-y-4">
+        <div className="flex items-center gap-2 text-heritage-800">
+          <AlertTriangle size={18} />
+          <h2 className="font-semibold">Unable to load event</h2>
+        </div>
+
+        <p className="text-sm text-ink-muted">
+          {error || "This event could not be found."}
+        </p>
+
+        <Link
+          to="/dashboard/member/events"
+          className="inline-flex items-center gap-2 text-sm font-semibold text-heritage-950 hover:text-heritage-800"
+        >
+          <ArrowLeft size={16} />
+          Back to events
+        </Link>
+      </div>
+    );
+  }
+
+  const descriptionParagraphs = (event.description || "")
+    .split(/\n+/)
+    .map((paragraph) => paragraph.trim())
+    .filter(Boolean);
+
+  const hasOnlineMeeting = ["virtual", "hybrid"].includes(event.format);
+  const joiningUrl = event.onlineMeeting?.joiningUrl;
+  const joiningInstructions = event.onlineMeeting?.instructions;
 
   return (
     <div className="space-y-8">
@@ -160,35 +367,17 @@ function EventDetails({ eventsMap = EVENTS_BY_ID, defaultEventId = "evt-agm-2027
         )}
 
         <div className="flex flex-wrap items-center gap-2 pt-1 text-xs">
-          {event.statusLabel && (
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-red-200/80 bg-[#fdf3f2] px-3 py-1 font-semibold text-heritage-800">
-              <AlertTriangle size={12} />
-              <span>{event.statusLabel}</span>
-            </span>
-          )}
-
-          {event.registrationLabel && (
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-[#edf8f1] px-3 py-1 font-semibold text-emerald-800">
-              <CheckCircle2 size={12} />
-              <span>{event.registrationLabel}</span>
-            </span>
-          )}
-
-          {event.isDemo && (
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-sky-200 bg-[#f2f7fc] px-3 py-1 font-medium text-sky-900">
-              <FlaskConical size={12} />
-              <span>Demo</span>
-            </span>
-          )}
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-red-200/80 bg-[#fdf3f2] px-3 py-1 font-semibold text-heritage-800">
+            <AlertTriangle size={12} />
+            <span>{getEventStatusLabel(event)}</span>
+          </span>
         </div>
       </header>
 
       {/* Main Two-Column Layout */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
-        {/* Left Column: Notice, About, Programme & Back/Share Bar */}
+        {/* Left Column */}
         <div className="lg:col-span-7 space-y-8">
-          
-
           {/* About this event */}
           <section aria-labelledby="about-event-heading" className="space-y-3.5">
             <h2
@@ -197,8 +386,9 @@ function EventDetails({ eventsMap = EVENTS_BY_ID, defaultEventId = "evt-agm-2027
             >
               About this event
             </h2>
+
             <div className="space-y-3.5 text-sm sm:text-[15px] leading-relaxed text-ink-muted">
-              {event.aboutParagraphs?.map((paragraph, idx) => (
+              {descriptionParagraphs.map((paragraph, idx) => (
                 <p key={idx}>{paragraph}</p>
               ))}
             </div>
@@ -217,22 +407,99 @@ function EventDetails({ eventsMap = EVENTS_BY_ID, defaultEventId = "evt-agm-2027
               <div className="overflow-hidden rounded-2xl border border-ivory-200 bg-white shadow-2xs divide-y divide-ivory-200/80">
                 {event.programme.map((slot) => (
                   <div
-                    key={`${slot.time}-${slot.item}`}
+                    key={slot._id || `${slot.time}-${slot.item}`}
                     className="flex items-baseline gap-6 px-5 py-4 text-sm sm:text-[15px]"
                   >
-                    <span className="w-14 shrink-0 font-semibold text-heritage-800">
-                      {slot.time}
-                    </span>
+                    {slot.time && (
+                      <span className="w-14 shrink-0 font-semibold text-heritage-800">
+                        {slot.time}
+                      </span>
+                    )}
+
                     <span className="text-heritage-950">{slot.item}</span>
                   </div>
                 ))}
               </div>
 
               {event.programmeNote && (
-                <p className="text-xs text-ink-muted">{event.programmeNote}</p>
+                <p className="text-xs text-ink-muted">
+                  {event.programmeNote}
+                </p>
               )}
             </section>
           )}
+
+          {/* Event Resources */}
+{Array.isArray(event.resources) && event.resources.length > 0 && (
+  <section
+    aria-labelledby="event-resources-heading"
+    className="space-y-3.5"
+  >
+    <div className="space-y-1">
+      <h2
+        id="event-resources-heading"
+        className="font-heading text-2xl font-semibold tracking-tight text-heritage-950"
+      >
+        Event resources
+      </h2>
+
+      <p className="text-sm text-ink-muted">
+        Documents, recordings and other materials shared for this event.
+      </p>
+    </div>
+
+    <div className="space-y-3">
+      {event.resources
+        .filter((resource) => resource?.url)
+        .map((resource) => (
+          <div
+            key={resource._id || resource.publicId || resource.url}
+            className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-2xl border border-ivory-200 bg-white p-4 shadow-2xs"
+          >
+            <div className="flex min-w-0 items-start gap-3">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#faf7f2] text-heritage-800">
+                {resource.type === "recording" ? (
+                  <Video size={20} />
+                ) : (
+                  <FileText size={20} />
+                )}
+              </div>
+
+              <div className="min-w-0 space-y-1">
+                <h3 className="break-words text-sm font-semibold text-heritage-950">
+                  {resource.title}
+                </h3>
+
+                <p className="text-xs font-medium text-heritage-800">
+                  {getResourceTypeLabel(resource.type)}
+                </p>
+
+                {resource.description && (
+                  <p className="text-xs leading-relaxed text-ink-muted">
+                    {resource.description}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <a
+              href={resource.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border border-ivory-300 bg-[#faf7f2] px-4 py-2.5 text-xs font-semibold text-heritage-950 transition-colors hover:border-heritage-800/40 hover:bg-ivory-100"
+            >
+              <span>
+                {resource.sourceType === "external_link"
+                  ? "Visit resource"
+                  : "Open document"}
+              </span>
+              <ExternalLink size={14} />
+            </a>
+          </div>
+        ))}
+    </div>
+  </section>
+)}
 
           {/* Bottom Back & Share Actions */}
           <div className="pt-6 border-t border-ivory-200 flex flex-wrap items-center justify-between gap-4">
@@ -288,7 +555,7 @@ function EventDetails({ eventsMap = EVENTS_BY_ID, defaultEventId = "evt-agm-2027
                     navigator
                       .share({
                         title: event.title,
-                        text: event.subtitle,
+                        text: event.subtitle || event.description,
                         url: shareUrl,
                       })
                       .catch(() => {});
@@ -305,7 +572,7 @@ function EventDetails({ eventsMap = EVENTS_BY_ID, defaultEventId = "evt-agm-2027
           </div>
         </div>
 
-        {/* Right Column: Metadata, Joining Link, Calendar & Registration */}
+        {/* Right Column */}
         <aside className="lg:col-span-5 space-y-5">
           {/* Event Details Summary Card */}
           <div className="rounded-2xl border border-ivory-200 bg-white shadow-2xs divide-y divide-ivory-200/80">
@@ -314,8 +581,9 @@ function EventDetails({ eventsMap = EVENTS_BY_ID, defaultEventId = "evt-agm-2027
                 <Calendar size={14} className="text-heritage-800" />
                 <span>Date</span>
               </p>
+
               <p className="text-sm font-semibold text-heritage-950 pl-5.5">
-                {event.dateLabel}
+                {formatDateRange(event)}
               </p>
             </div>
 
@@ -324,8 +592,9 @@ function EventDetails({ eventsMap = EVENTS_BY_ID, defaultEventId = "evt-agm-2027
                 <Clock size={14} className="text-heritage-800" />
                 <span>Time</span>
               </p>
+
               <p className="text-sm font-semibold text-heritage-950 pl-5.5">
-                {event.timeLabel}
+                {formatTimeRange(event)}
               </p>
             </div>
 
@@ -334,44 +603,52 @@ function EventDetails({ eventsMap = EVENTS_BY_ID, defaultEventId = "evt-agm-2027
                 <MapPin size={14} className="text-heritage-800" />
                 <span>Format</span>
               </p>
+
               <p className="text-sm font-semibold text-heritage-950 pl-5.5">
-                {event.formatLabel}
+                {getFormatLabel(event.format)}
               </p>
             </div>
 
-            <div className="p-5 space-y-1">
-              <p className="flex items-center gap-2 text-xs text-ink-muted">
-                <MapPin size={14} className="text-heritage-800" />
-                <span>Venue</span>
-              </p>
-              <p className="text-sm font-semibold text-heritage-950 pl-5.5">
-                {event.venueLabel}
-              </p>
-            </div>
+            {event.format !== "virtual" && (
+              <div className="p-5 space-y-1">
+                <p className="flex items-center gap-2 text-xs text-ink-muted">
+                  <MapPin size={14} className="text-heritage-800" />
+                  <span>Venue</span>
+                </p>
 
-            <div className="p-5 space-y-1">
-              <p className="flex items-center gap-2 text-xs text-ink-muted">
-                <Globe size={14} className="text-heritage-800" />
-                <span>Joining online</span>
-              </p>
-              <p className="text-sm font-semibold text-heritage-950 pl-5.5 leading-snug">
-                {event.joiningOnlineNote}
-              </p>
-            </div>
+                <p className="text-sm font-semibold text-heritage-950 pl-5.5">
+                  {getVenueLabel(event)}
+                </p>
+              </div>
+            )}
+
+            {hasOnlineMeeting && (
+              <div className="p-5 space-y-1">
+                <p className="flex items-center gap-2 text-xs text-ink-muted">
+                  <Globe size={14} className="text-heritage-800" />
+                  <span>Joining online</span>
+                </p>
+
+                <p className="text-sm font-semibold text-heritage-950 pl-5.5 leading-snug">
+                  {getOnlineMeetingLabel(event)}
+                </p>
+              </div>
+            )}
 
             <div className="p-5 space-y-1">
               <p className="flex items-center gap-2 text-xs text-ink-muted">
                 <Users size={14} className="text-heritage-800" />
                 <span>Open to</span>
               </p>
+
               <p className="text-sm font-semibold text-heritage-950 pl-5.5">
-                {event.openToLabel}
+                {getAudienceLabel(event.audience)}
               </p>
             </div>
           </div>
 
           {/* Your Joining Link Card */}
-          {event.joiningLink && (
+          {hasOnlineMeeting && joiningUrl && (
             <div className="rounded-2xl border border-emerald-200/90 bg-[#edf8f1]/70 p-5 shadow-2xs space-y-2.5">
               <p className="flex items-center gap-2 text-sm font-semibold text-heritage-950">
                 <Globe size={16} className="text-emerald-800" />
@@ -379,23 +656,24 @@ function EventDetails({ eventsMap = EVENTS_BY_ID, defaultEventId = "evt-agm-2027
               </p>
 
               <a
-                href={event.joiningLink}
+                href={joiningUrl}
                 target="_blank"
                 rel="noreferrer"
                 className="block break-all text-sm font-semibold text-heritage-800 underline underline-offset-4 hover:text-heritage-900"
               >
-                {event.joiningLink}
+                {joiningUrl}
               </a>
 
-              {event.joiningInstructions && (
+              {joiningInstructions && (
                 <p className="text-xs sm:text-sm text-ink-muted leading-relaxed">
-                  {event.joiningInstructions}
+                  {joiningInstructions}
                 </p>
               )}
 
-              {event.joiningWarning && (
-                <p className="text-xs text-ink-muted">{event.joiningWarning}</p>
-              )}
+              <p className="text-xs text-ink-muted">
+                This meeting link is intended for eligible members. Please do
+                not share it publicly.
+              </p>
             </div>
           )}
 
@@ -427,12 +705,11 @@ function EventDetails({ eventsMap = EVENTS_BY_ID, defaultEventId = "evt-agm-2027
             </div>
           </div>
 
-          {/* Registration Card */}
-          <div className="rounded-2xl border border-red-200/80 bg-[#fdf7f6] p-5 shadow-2xs space-y-4">
-            <div className="space-y-1">
-              <h2 className="flex items-center gap-2 font-heading text-xl font-semibold text-heritage-950">
-                <Ticket size={18} className="text-heritage-800" />
-                <span>Registration</span>
+          {/* Registration Information */}
+          {event.registrationEnabled && (
+            <div className="rounded-2xl border border-red-200/80 bg-[#fdf7f6] p-5 shadow-2xs space-y-2">
+              <h2 className="font-heading text-xl font-semibold text-heritage-950">
+                Registration information
               </h2>
 
               {event.registrationNote && (
@@ -441,38 +718,20 @@ function EventDetails({ eventsMap = EVENTS_BY_ID, defaultEventId = "evt-agm-2027
                 </p>
               )}
 
-              {typeof event.capacity === "number" && (
+              {event.registrationDeadline && (
                 <p className="text-xs text-ink-muted">
-                  {takenPlaces} of {event.capacity} places taken
+                  Registration deadline:{" "}
+                  <span className="font-semibold text-heritage-950">
+                    {formatDate(event.registrationDeadline, event.timezone)}
+                  </span>
                 </p>
               )}
+
+              <p className="text-xs text-ink-muted">
+                Contact the event organisers for registration arrangements.
+              </p>
             </div>
-
-            {isAttending && (
-              <div className="flex items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-[#edf8f1] px-4 py-3 text-sm font-semibold text-emerald-800">
-                <CheckCircle2 size={16} />
-                <span>You are attending</span>
-              </div>
-            )}
-
-            <button
-              type="button"
-              onClick={handleToggleAttendance}
-              className="flex w-full items-center justify-center gap-2 rounded-xl border border-ivory-300 bg-white px-4 py-3 text-sm font-semibold text-heritage-950 hover:border-heritage-800/40 hover:bg-ivory-50 transition-colors cursor-pointer"
-            >
-              {isAttending ? (
-                <>
-                  <XCircle size={16} className="text-ink-muted" />
-                  <span>Cancel my place</span>
-                </>
-              ) : (
-                <>
-                  <CheckCircle2 size={16} className="text-heritage-800" />
-                  <span>Confirm my place</span>
-                </>
-              )}
-            </button>
-          </div>
+          )}
         </aside>
       </div>
     </div>

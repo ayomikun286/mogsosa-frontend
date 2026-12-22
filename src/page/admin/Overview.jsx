@@ -12,7 +12,7 @@ import {
   BarChart2,
   ArrowRight,
 } from "lucide-react";
-
+import { getAuditLogs } from "../../services/admin/auditLogService.js";
 import { useAuth } from "../../context/AuthContext.jsx";
 import { getAdminOverview } from "../../services/admin/adminOverviewService.js";
 
@@ -91,6 +91,56 @@ const PRO_RESPONSIBILITIES = [
   },
 ];
 
+
+const formatActivityAction = (action = "") => {
+  return action
+    .replace(/\./g, " ")
+    .replace(/_/g, " ")
+    .replace(/([a-z])([A-Z])/g, "$1 $2")
+    .replace(/\b\w/g, (char) => char.toUpperCase());
+};
+
+const getActivityActor = (log) => {
+  const actor = log.actor;
+
+  if (!actor) return "System";
+
+  return `${actor.firstName || ""} ${actor.lastName || ""}`.trim() ||
+    "Unknown user";
+};
+
+const getActivityRecord = (log) => {
+  const target = log.targetUser;
+
+  if (target) {
+    const name = `${target.firstName || ""} ${target.lastName || ""}`.trim();
+
+    if (name) return name;
+  }
+
+  const details = log.details || {};
+
+  return (
+    details.after?.name ||
+    details.before?.name ||
+    details.name ||
+    log.resource ||
+    "Record"
+  );
+};
+
+const formatActivityDate = (date) => {
+  if (!date) return "";
+
+  return new Date(date).toLocaleString("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+};
+
 function AdminOverview() {
   const { user } = useAuth();
 
@@ -98,6 +148,9 @@ function AdminOverview() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
+  const [recentActivity, setRecentActivity] = useState([]);
+  const [activityLoading, setActivityLoading] = useState(false);
+  const [activityError, setActivityError] = useState("");
   const userRoles = user?.roles || [];
 
   const isAdmin = userRoles.includes("admin");
@@ -143,9 +196,8 @@ function AdminOverview() {
       : isPro
         ? "Public Relations and announcement management"
         : isYearSetLeader
-          ? `Class Set Leader · ${
-              overview?.yearSet?.name || "Your Class Set"
-            }`
+          ? `Class Set Leader · ${overview?.yearSet?.name || "Your Class Set"
+          }`
           : "Member responsibilities";
 
   useEffect(() => {
@@ -167,6 +219,46 @@ function AdminOverview() {
 
     fetchOverview();
   }, []);
+
+
+  useEffect(() => {
+    if (!showRecentActivity) return;
+
+    let cancelled = false;
+
+    const fetchRecentActivity = async () => {
+      try {
+        setActivityLoading(true);
+        setActivityError("");
+
+        const data = await getAuditLogs({
+          page: 1,
+          limit: 6,
+          area: "all",
+        });
+
+        if (!cancelled) {
+          setRecentActivity(data.logs || []);
+        }
+      } catch (error) {
+        if (!cancelled) {
+          setActivityError(
+            error.message || "Unable to load recent activity."
+          );
+        }
+      } finally {
+        if (!cancelled) {
+          setActivityLoading(false);
+        }
+      }
+    };
+
+    fetchRecentActivity();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [showRecentActivity]);
 
   const stats = overview?.stats;
 
@@ -268,10 +360,12 @@ function AdminOverview() {
 
             <div className="divide-y divide-ivory-200/80">
               {WAITING_FOR_YOU
-                .filter(
-                  (item) =>
-                    item.label !== "Open reports" || isExecutive
-                )
+                .filter((item) => {
+                  if (item.label === "Open reports") return isExecutive;
+                  if (item.label === "Manage events") return isExecutive;
+
+                  return true;
+                })
                 .map((item) => {
                   const Icon = item.icon;
 
@@ -391,10 +485,43 @@ function AdminOverview() {
               </Link>
             </div>
 
-            <div className="py-6 text-center">
-              <p className="text-sm text-ink-muted">
-                Activity records will appear here when activity tracking is connected.
-              </p>
+            <div className="divide-y divide-ivory-200/80">
+              {activityLoading ? (
+                <div className="py-6 text-center text-sm text-ink-muted">
+                  Loading recent activity...
+                </div>
+              ) : activityError ? (
+                <div className="py-6 text-center text-sm text-red-600">
+                  {activityError}
+                </div>
+              ) : recentActivity.length === 0 ? (
+                <div className="py-6 text-center text-sm text-ink-muted">
+                  No recent activity found.
+                </div>
+              ) : (
+                recentActivity.map((log) => (
+                  <div key={log._id} className="py-3.5 first:pt-0 last:pb-0">
+                    <div className="flex items-start gap-3">
+                      <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-heritage-800" />
+
+                      <div className="min-w-0 space-y-1">
+                        <p className="text-sm font-semibold text-heritage-950">
+                          {formatActivityAction(log.action)}
+                        </p>
+
+                        <p className="text-sm text-ink-muted">
+                          {getActivityRecord(log)}
+                        </p>
+
+                        <p className="text-xs text-ink-muted">
+                          {getActivityActor(log)} ·{" "}
+                          {formatActivityDate(log.createdAt)}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                ))
+              )}
             </div>
           </section>
         )}

@@ -221,27 +221,7 @@ function RolesAndAccess({ viewerName = "Administrator" }) {
 
   return (
     <div className="space-y-10">
-      {/* Top Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-ivory-200 pb-4">
-        <span className="font-heading text-xl font-semibold text-heritage-950">
-          Administration
-        </span>
-
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-2 rounded-full border border-ivory-200 bg-white pl-1.5 pr-3 py-1 text-xs font-medium text-heritage-950 shadow-2xs">
-            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-rose-100 text-[11px] font-semibold text-rose-900">
-              {viewerName
-                .split(" ")
-                .map((name) => name[0])
-                .join("")
-                .slice(0, 2)
-                .toUpperCase()}
-            </span>
-            <span className="max-w-40 truncate">{viewerName}</span>
-            <ChevronDown size={14} className="text-ink-muted" />
-          </div>
-        </div>
-      </div>
+     
 
       {/* Page Header */}
       <header className="space-y-2 pb-6 border-b border-ivory-200">

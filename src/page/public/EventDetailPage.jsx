@@ -1,48 +1,107 @@
 import React, { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
-import { ArrowLeft, Calendar, Globe, MapPin, Share2, Check } from "lucide-react";
+import { useParams } from "react-router-dom";
+
 import SiteHeader from "../../components/public/layout/SiteHeader.jsx";
 import SiteFooter from "../../components/public/layout/SiteFooter.jsx";
 import EventDetailHero from "../../components/public/layout/EventDetailHero.jsx";
-import Container from "../../components/public/layout/Container.jsx";
-import { EVENTS_LIST } from "../../data/eventsData.js";
 import EventDetailSection from "../../sections/public/EventDetailSection.jsx";
 import PageTitle from "../../components/public/ui/PageTittle.jsx";
 
-function EventDetailPage({ events = EVENTS_LIST }) {
-  const { slug } = useParams();
-  const [copied, setCopied] = useState(false);
+import { getPublicEventBySlug } from "../../services/admin/eventService.js";
 
-  const eventItem =
-    events.find((item) => item.slug === slug) || events[0];
+function EventDetailPage() {
+  const { slug } = useParams();
+
+  const [eventItem, setEventItem] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
   useEffect(() => {
+    let isMounted = true;
+
+    const fetchEvent = async () => {
+      try {
+        setLoading(true);
+        setError("");
+        setEventItem(null);
+
+        const response = await getPublicEventBySlug(slug);
+
+        if (!isMounted) return;
+
+        setEventItem(response.event);
+      } catch (err) {
+        if (!isMounted) return;
+
+        setError(
+          err.message || "Unable to load this event. Please try again."
+        );
+      } finally {
+        if (isMounted) {
+          setLoading(false);
+        }
+      }
+    };
+
+    fetchEvent();
+
     window.scrollTo({ top: 0, behavior: "smooth" });
-    setCopied(false);
+
+    return () => {
+      isMounted = false;
+    };
   }, [slug]);
 
-  const handleShare = async () => {
-    const shareUrl = window.location.href;
-    try {
-      if (navigator.share) {
-        await navigator.share({
-          title: eventItem.title,
-          text: eventItem.summary,
-          url: shareUrl,
-        });
-      } else if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(shareUrl);
-        setCopied(true);
-        setTimeout(() => setCopied(false), 2000);
-      }
-    } catch {
-      // Ignore share cancellation
-    }
-  };
+  if (loading) {
+    return (
+      <div className="min-h-screen flex flex-col bg-ivory-50">
+        <PageTitle title="Loading Event | MOGSOSA" />
+        <SiteHeader />
+        <main className="flex-1 flex items-center justify-center px-5">
+          <p className="text-ink-muted">Loading event details...</p>
+        </main>
+        <SiteFooter />
+      </div>
+    );
+  }
+
+  if (error || !eventItem) {
+    return (
+      <div className="min-h-screen flex flex-col bg-ivory-50">
+        <PageTitle title="Event Not Found | MOGSOSA" />
+        <SiteHeader />
+        <main className="flex-1 flex flex-col items-center justify-center px-5 py-20 text-center">
+          <h1 className="font-heading text-2xl font-semibold text-heritage-950">
+            Event not found
+          </h1>
+          <p className="mt-3 text-sm text-ink-muted">
+            {error || "This event may have been removed or is no longer available."}
+          </p>
+          <a
+            href="/events"
+            className="mt-6 rounded-xl bg-heritage-800 px-5 py-3 text-sm font-semibold text-white hover:bg-heritage-900"
+          >
+            Back to events
+          </a>
+        </main>
+        <SiteFooter />
+      </div>
+    );
+  }
+
+  const eventStatus =
+    new Date(eventItem.endAt || eventItem.startAt) < new Date()
+      ? "past"
+      : "upcoming";
+
+  const statusLabel =
+    eventStatus === "upcoming" ? "Upcoming Event" : "Past Event";
+
+  const summary = eventItem.subtitle || eventItem.description || "";
 
   return (
     <div className="min-h-screen flex flex-col bg-ivory-50">
-        <PageTitle title={"Events | MOGSOSA"} />
+      <PageTitle title={`${eventItem.title} | MOGSOSA`} />
 
       <SiteHeader />
 
@@ -54,24 +113,26 @@ function EventDetailPage({ events = EVENTS_LIST }) {
         ]}
         eyebrow="EVENT"
         title={eventItem.title}
-        description={eventItem.summary}
+        description={summary}
         badges={[
           {
             id: "status",
-            label: eventItem.statusLabel,
-            variant: eventItem.status === "upcoming" ? "upcoming" : "past",
+            label: statusLabel,
+            variant: eventStatus === "upcoming" ? "upcoming" : "past",
           },
-          ...(eventItem.status === "upcoming"
-            ? [{ id: "registration", label: "Registration open", variant: "open" }]
-            : []),
-          ...(eventItem.isDemo
-            ? [{ id: "demo", label: "Demo", variant: "demo" }]
-            : []),
         ]}
       />
 
       <main className="flex-1">
-        <EventDetailSection eventItem={eventItem} backTo="/events" />
+        <EventDetailSection
+          eventItem={{
+            ...eventItem,
+            id: eventItem._id,
+            summary,
+            status: eventStatus,
+          }}
+          backTo="/events"
+        />
       </main>
 
       <SiteFooter />

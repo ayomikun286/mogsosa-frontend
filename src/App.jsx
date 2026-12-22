@@ -48,7 +48,12 @@ import AnnouncementsPage from "./page/admin/AnnouncementsPage.jsx";
 import RolesAndAccess from "./page/admin/RolesAndAccess.jsx";
 import ClassSetUpdates from "./page/admin/ClassSetUpdates.jsx";
 import ImagesAndDocuments from "./page/admin/ImagesAndDocuments.jsx";
+import AuditLog from "./page/admin/AuditLog.jsx";
 import SocialMediaPage from "./page/admin/SocialMediaPage.jsx";
+import HeritageManagement from "./page/admin/HeritageManagement.jsx";
+import EventsPage from "./page/admin/EventsPage.jsx";
+import AdminEventDetails from "./page/admin/AdminEventDetails.jsx";
+
 function App() {
     return (
         <ActionFeedbackProvider>
@@ -78,12 +83,20 @@ function App() {
                     <Route path="directory" element={<FindClassmates />} />
                     <Route path="announcements" element={<InformationCentre />} />
                     <Route path="events" element={<Events />} />
-                    <Route path="events/:eventId" element={<EventDetails />} />
+                    <Route path="events/:slug" element={<EventDetails />} />
                     <Route path="documents" element={<Documents />} />
                     <Route path="settings" element={<AccountSettings />} />
                     {/* <Route path="documents" element={<Documents />} /> */}
                 </Route>
             </Route>
+
+
+
+
+
+
+
+            {/*=============== ADMIN PAGE =============================*/}
 
             <Route element={<ProtectedRoute />}>
                 <Route path="/dashboard/admin" element={<AdminLayout />}>
@@ -101,9 +114,19 @@ function App() {
 
                          <Route path="social-media" element={<SocialMediaPage />} />
                          
-                          {/* <Route path="media" element={<ImagesAndDocuments />} /> */}
-                           {/* <Route path="media" element={<ImagesAndDocuments />} /> */}
-                            {/* <Route path="media" element={<ImagesAndDocuments />} /> */}
+                          <Route path="audit-log" element={<AuditLog />} />
+                          
+                           <Route path="heritage-archive" element={<HeritageManagement />} />
+                            <Route path="events" element={<EventsPage />} />
+
+                            
+                             <Route path="events/:eventId" element={<AdminEventDetails />} />
+
+
+                              {/* <Route path="events" element={<EventsPage />} /> */}
+                               {/* <Route path="events" element={<EventsPage />} /> */}
+                                {/* <Route path="events" element={<EventsPage />} /> */}
+                                 {/* <Route path="events" element={<EventsPage />} /> */}
 
 
                 </Route>

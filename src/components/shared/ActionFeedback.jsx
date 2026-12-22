@@ -40,7 +40,7 @@ function ActionFeedback({ toast, onClose }) {
     <div
       role="alert"
       aria-live="polite"
-      className="fixed right-5 top-5 z-[10000] flex w-[calc(100%-2.5rem)] max-w-sm items-start gap-3 bg-white p-4 shadow-[0_8px_30px_rgba(0,0,0,0.10)] animate-toast-in"
+      className="fixed right-5 top-5 z-[10000] flex w-[calc(100%-2.5rem)] max-w-sm items-start gap-3 bg-background p-4 shadow-[0_8px_30px_rgba(0,0,0,0.10)] animate-toast-in"
     >
       {/* Icon */}
       <span

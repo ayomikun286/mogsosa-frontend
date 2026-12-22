@@ -1,5 +1,5 @@
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   Megaphone,
@@ -19,6 +19,9 @@ import {
 } from "lucide-react";
 
 import { getMemberAnnouncements } from "../../services/member/getMemberAnnouncementService.js";
+import { getMemberEvents } from "../../services/admin/eventService.js";
+
+
 
 const PAGE_LIMIT = 20;
 
@@ -62,6 +65,80 @@ const formatDate = (date) => {
   });
 };
 
+
+
+const getEventDateParts = (date, timezone = "Africa/Lagos") => {
+  if (!date) return { month: "", day: "", year: "" };
+
+  const parsedDate = new Date(date);
+
+  if (Number.isNaN(parsedDate.getTime())) {
+    return { month: "", day: "", year: "" };
+  }
+
+  return {
+    month: parsedDate.toLocaleDateString("en-NG", {
+      month: "short",
+      timeZone: timezone,
+    }),
+    day: parsedDate.toLocaleDateString("en-NG", {
+      day: "2-digit",
+      timeZone: timezone,
+    }),
+    year: parsedDate.toLocaleDateString("en-NG", {
+      year: "numeric",
+      timeZone: timezone,
+    }),
+  };
+};
+
+const formatEventDateTime = (event) => {
+  if (!event.startAt) return "";
+
+  const timezone = event.timezone || "Africa/Lagos";
+
+  try {
+    const start = new Date(event.startAt);
+
+    const date = start.toLocaleDateString("en-NG", {
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+      timeZone: timezone,
+    });
+
+    const startTime = start.toLocaleTimeString("en-NG", {
+      hour: "numeric",
+      minute: "2-digit",
+      timeZone: timezone,
+    });
+
+    if (!event.endAt) return `${date} · ${startTime}`;
+
+    const endTime = new Date(event.endAt).toLocaleTimeString("en-NG", {
+      hour: "numeric",
+      minute: "2-digit",
+      timeZone: timezone,
+    });
+
+    return `${date} · ${startTime} – ${endTime}`;
+  } catch {
+    return formatDate(event.startAt);
+  }
+};
+
+const getEventAudienceLabel = (audience) => {
+  const labels = {
+    everyone: "Everyone",
+    verified_members: "Verified members",
+    class_set: "Class Set",
+    executive_only: "Executive",
+  };
+
+  return labels[audience] || "";
+};
+
+
 const getAnnouncementExcerpt = (announcement) => {
   const content = announcement.summary || announcement.content || "";
 
@@ -83,7 +160,6 @@ const getAnnouncementUrl = (announcement) => {
 };
 
 function InformationCentre({
-  upcomingEvents = [],
   onShareAnnouncement = null,
 }) {
   const [selectedCategory, setSelectedCategory] = useState("Everything");
@@ -100,6 +176,12 @@ function InformationCentre({
   const [error, setError] = useState("");
 
   const [copiedId, setCopiedId] = useState(null);
+
+
+  const [memberEvents, setMemberEvents] = useState([]);
+  const [eventsLoading, setEventsLoading] = useState(true);
+  const [eventsError, setEventsError] = useState("");
+  const [refreshKey, setRefreshKey] = useState(0);
 
   // Temporary local read and archive states.
   const [readIds, setReadIds] = useState([]);
@@ -160,6 +242,73 @@ function InformationCentre({
       cancelled = true;
     };
   }, [selectedCategory, selectedFilter?.value]);
+
+
+
+
+
+  // Fetch events available to the logged-in member.
+useEffect(() => {
+  let cancelled = false;
+
+  const fetchEvents = async () => {
+    setEventsLoading(true);
+    setEventsError("");
+
+    try {
+      const result = await getMemberEvents({
+        page: 1,
+        limit: 50,
+      });
+
+      if (cancelled) return;
+
+      setMemberEvents(result.events || []);
+    } catch (err) {
+      if (!cancelled) {
+        setEventsError(
+          err.message || "Unable to load upcoming events."
+        );
+      }
+    } finally {
+      if (!cancelled) {
+        setEventsLoading(false);
+      }
+    }
+  };
+
+  fetchEvents();
+
+  return () => {
+    cancelled = true;
+  };
+}, [refreshKey]);
+
+// Display only the next three published events.
+const upcomingMemberEvents = useMemo(() => {
+  const now = Date.now();
+
+  return memberEvents
+    .filter((event) => {
+      const eventDate = new Date(
+        event.endAt || event.startAt
+      ).getTime();
+
+      return (
+        event.status === "published" &&
+        event.publicationStatus === "published" &&
+        event.startAt &&
+        !Number.isNaN(eventDate) &&
+        eventDate >= now
+      );
+    })
+    .sort(
+      (a, b) =>
+        new Date(a.startAt).getTime() -
+        new Date(b.startAt).getTime()
+    )
+    .slice(0, 3);
+}, [memberEvents]);
 
   // Load the next page without replacing existing announcements.
   const loadMoreAnnouncements = async () => {
@@ -304,17 +453,14 @@ function InformationCentre({
     onShareAnnouncement?.("share", item);
   };
 
-  const retryFetch = () => {
-    setSelectedCategory((prev) => {
-      // Trigger a fresh request without changing the selected filter.
-      return prev;
-    });
-
-    window.location.reload();
-  };
+ const retryFetch = () => {
+  setRefreshKey((prev) => prev + 1);
+};
 
   return (
     <div className="space-y-6">
+
+
       {/* Page Header */}
       <div className="space-y-2 pb-6 border-b border-ivory-200">
         <p className="text-xs font-semibold tracking-[0.14em] uppercase text-heritage-800">
@@ -330,6 +476,8 @@ function InformationCentre({
           and documents.
         </p>
       </div>
+
+
 
       {/* Two-Column Main Content */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
@@ -350,8 +498,8 @@ function InformationCentre({
                   type="button"
                   onClick={() => setSelectedCategory(category.label)}
                   className={`rounded-full px-4 py-2 text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${active
-                      ? "bg-heritage-800 text-white shadow-2xs"
-                      : "border border-ivory-300/90 bg-white text-heritage-950 hover:border-heritage-800/40 hover:bg-[#fffdfb]"
+                    ? "bg-heritage-800 text-white shadow-2xs"
+                    : "border border-ivory-300/90 bg-white text-heritage-950 hover:border-heritage-800/40 hover:bg-[#fffdfb]"
                     }`}
                 >
                   {category.label}
@@ -372,8 +520,8 @@ function InformationCentre({
               aria-selected={statusTab === "unread"}
               onClick={() => setStatusTab("unread")}
               className={`rounded-lg px-3.5 py-2 text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${statusTab === "unread"
-                  ? "bg-white text-heritage-950 shadow-2xs"
-                  : "text-ink-muted hover:text-heritage-950"
+                ? "bg-white text-heritage-950 shadow-2xs"
+                : "text-ink-muted hover:text-heritage-950"
                 }`}
             >
               Unread ({unreadCount})
@@ -385,8 +533,8 @@ function InformationCentre({
               aria-selected={statusTab === "all"}
               onClick={() => setStatusTab("all")}
               className={`rounded-lg px-3.5 py-2 text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${statusTab === "all"
-                  ? "bg-white text-heritage-950 shadow-2xs"
-                  : "text-ink-muted hover:text-heritage-950"
+                ? "bg-white text-heritage-950 shadow-2xs"
+                : "text-ink-muted hover:text-heritage-950"
                 }`}
             >
               All ({totalAnnouncements})
@@ -398,8 +546,8 @@ function InformationCentre({
               aria-selected={statusTab === "archive"}
               onClick={() => setStatusTab("archive")}
               className={`rounded-lg px-3.5 py-2 text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${statusTab === "archive"
-                  ? "bg-white text-heritage-950 shadow-2xs"
-                  : "text-ink-muted hover:text-heritage-950"
+                ? "bg-white text-heritage-950 shadow-2xs"
+                : "text-ink-muted hover:text-heritage-950"
                 }`}
             >
               My archive ({archiveCount})
@@ -493,8 +641,8 @@ function InformationCentre({
                     <span
                       aria-hidden="true"
                       className={`absolute inset-y-0 left-0 w-1.5 ${isUrgent || isImportant
-                          ? "bg-[#9b1c1c]"
-                          : "bg-heritage-800/35"
+                        ? "bg-[#9b1c1c]"
+                        : "bg-heritage-800/35"
                         }`}
                     />
 
@@ -508,8 +656,8 @@ function InformationCentre({
                         <div className="flex flex-wrap items-center gap-2 text-xs">
                           <span
                             className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-semibold ${isUrgent || isImportant
-                                ? "border-red-200 bg-red-50 text-red-700"
-                                : "border-ivory-300 bg-ivory-50 text-heritage-950"
+                              ? "border-red-200 bg-red-50 text-red-700"
+                              : "border-ivory-300 bg-ivory-50 text-heritage-950"
                               }`}
                           >
                             {isUrgent ? (
@@ -674,98 +822,166 @@ function InformationCentre({
           )}
         </div>
 
-        {/* Right Column: Upcoming Events */}
-        <aside className="lg:col-span-5 space-y-4">
-          <div className="flex items-baseline justify-between gap-3">
-            <h2 className="font-heading text-xl sm:text-2xl font-semibold leading-snug tracking-tight text-heritage-950">
-              Upcoming events and meetings
-            </h2>
 
-            <Link
-              to="/dashboard/member/events"
-              className="shrink-0 text-xs sm:text-sm font-semibold text-ink-muted hover:text-heritage-800 transition-colors"
-            >
-              All events
-            </Link>
-          </div>
 
-          {upcomingEvents.length === 0 ? (
-            <div className="rounded-2xl border border-ivory-200 bg-white p-5 text-sm text-ink-muted">
-              No upcoming events at the moment.
+
+
+
+
+       {/* Right Column: Upcoming Events */}
+<aside className="lg:col-span-5 space-y-4">
+  <div className="flex items-baseline justify-between gap-3">
+    <h2 className="font-heading text-xl sm:text-2xl font-semibold leading-snug tracking-tight text-heritage-950">
+      Upcoming events and meetings
+    </h2>
+
+    <Link
+      to="/dashboard/member/events"
+      className="shrink-0 text-xs sm:text-sm font-semibold text-ink-muted hover:text-heritage-800 transition-colors"
+    >
+      All events
+    </Link>
+  </div>
+
+  {eventsLoading ? (
+    <div className="flex items-center justify-center gap-3 rounded-2xl border border-ivory-200 bg-white p-6">
+      <LoaderCircle
+        size={20}
+        className="animate-spin text-heritage-800"
+      />
+      <span className="text-sm text-ink-muted">
+        Loading upcoming events...
+      </span>
+    </div>
+  ) : eventsError ? (
+    <div className="rounded-2xl border border-red-200 bg-white p-5 space-y-3">
+      <p className="text-sm text-red-700">{eventsError}</p>
+
+      <button
+        type="button"
+        onClick={retryFetch}
+        className="inline-flex items-center gap-2 text-sm font-semibold text-heritage-800 hover:underline"
+      >
+        <RefreshCw size={14} />
+        Try again
+      </button>
+    </div>
+  ) : upcomingMemberEvents.length === 0 ? (
+    <div className="rounded-2xl border border-ivory-200 bg-white p-5 text-sm text-ink-muted">
+      No upcoming events at the moment.
+    </div>
+  ) : (
+    <div className="space-y-4">
+      {upcomingMemberEvents.map((event) => {
+        const timezone = event.timezone || "Africa/Lagos";
+        const dateParts = getEventDateParts(
+          event.startAt,
+          timezone
+        );
+
+        const audienceLabel = getEventAudienceLabel(
+          event.audience
+        );
+
+        const description = (
+          event.subtitle ||
+          event.description ||
+          ""
+        ).replace(/<[^>]*>/g, "").trim();
+
+        const location =
+          event.venue?.name ||
+          event.venue?.address ||
+          "";
+
+        return (
+          <Link
+            key={event._id}
+            to={`/dashboard/member/events/${encodeURIComponent(event.slug)}`}
+            className="group block rounded-2xl border border-ivory-200/90 bg-white p-4 sm:p-5 shadow-2xs transition-all hover:border-heritage-800/35 hover:bg-[#fffdfb]"
+          >
+            <div className="flex items-start gap-4">
+              {/* Event Date */}
+              <div className="flex w-16 shrink-0 flex-col items-center justify-center rounded-xl border border-red-200/80 bg-[#fdf3f2] px-2 py-3 text-center">
+                <span className="text-[11px] font-semibold tracking-wider uppercase text-heritage-800">
+                  {dateParts.month}
+                </span>
+
+                <span className="font-heading text-2xl font-semibold leading-tight text-heritage-950">
+                  {dateParts.day}
+                </span>
+
+                <span className="text-[11px] font-medium text-ink-muted">
+                  {dateParts.year}
+                </span>
+              </div>
+
+              {/* Event Information */}
+              <div className="min-w-0 flex-1 space-y-2.5">
+                <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                  {audienceLabel && (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-sky-200 bg-[#f2f7fc] px-2.5 py-0.5 font-medium text-sky-900">
+                      <HelpCircle size={11} />
+                      {audienceLabel}
+                    </span>
+                  )}
+
+                  {event.format && (
+                    <span className="rounded-full border border-ivory-300 bg-ivory-50 px-2.5 py-0.5 font-medium capitalize text-heritage-950">
+                      {event.format.replace(/_/g, " ")}
+                    </span>
+                  )}
+                </div>
+
+                <h3 className="font-heading text-lg font-semibold leading-snug text-heritage-950 group-hover:text-heritage-800 transition-colors">
+                  {event.title}
+                </h3>
+
+                {description && (
+                  <p className="text-sm leading-relaxed text-ink-muted line-clamp-2">
+                    {description}
+                  </p>
+                )}
+
+                <div className="space-y-1.5 pt-1 text-xs text-ink-muted">
+                  <p className="flex items-center gap-1.5">
+                    <Calendar
+                      size={14}
+                      className="shrink-0"
+                    />
+                    <span>
+                      {formatEventDateTime(event)}
+                    </span>
+                  </p>
+
+                  {location && (
+                    <p className="flex items-center gap-1.5">
+                      <Globe
+                        size={14}
+                        className="shrink-0"
+                      />
+                      <span className="truncate">
+                        {location}
+                      </span>
+                    </p>
+                  )}
+                </div>
+
+                <p className="pt-1 text-xs font-semibold text-heritage-800 group-hover:underline">
+                  View event details →
+                </p>
+              </div>
             </div>
-          ) : (
-            <div className="space-y-4">
-              {upcomingEvents.map((event) => (
-                <Link
-                  key={event._id || event.id}
-                  to={event.to}
-                  className="group flex items-stretch gap-4 rounded-2xl border border-ivory-200/90 bg-white p-4 sm:p-5 shadow-2xs transition-all hover:border-heritage-800/35 hover:bg-[#fffdfb]"
-                >
-                  {/* Date Box */}
-                  <div className="flex w-16 shrink-0 flex-col items-center justify-center rounded-xl border border-red-200/80 bg-[#fdf3f2] px-2 py-3 text-center">
-                    <span className="text-[11px] font-semibold tracking-wider uppercase text-heritage-800">
-                      {event.month}
-                    </span>
+          </Link>
+        );
+      })}
+    </div>
+  )}
+</aside>
 
-                    <span className="font-heading text-2xl font-semibold leading-tight text-heritage-950">
-                      {event.day}
-                    </span>
 
-                    <span className="text-[11px] font-medium text-ink-muted">
-                      {event.year}
-                    </span>
-                  </div>
-
-                  {/* Event Details */}
-                  <div className="min-w-0 flex-1 space-y-2">
-                    <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                      {event.statusLabel && (
-                        <span className="inline-flex items-center gap-1 rounded-full border border-red-200/80 bg-[#fdf3f2] px-2.5 py-0.5 font-semibold text-heritage-800">
-                          <AlertTriangle size={11} />
-                          <span>{event.statusLabel}</span>
-                        </span>
-                      )}
-
-                      {event.audienceLabel && (
-                        <span className="inline-flex items-center gap-1 rounded-full border border-sky-200 bg-[#f2f7fc] px-2.5 py-0.5 font-medium text-sky-900">
-                          <HelpCircle size={11} />
-                          <span>{event.audienceLabel}</span>
-                        </span>
-                      )}
-                    </div>
-
-                    <h3 className="font-heading text-lg font-semibold leading-snug text-heritage-950 group-hover:text-heritage-800 transition-colors">
-                      {event.title}
-                    </h3>
-
-                    <div className="space-y-1.5 pt-0.5 text-xs text-ink-muted">
-                      {event.dateTime && (
-                        <p className="flex items-center gap-1.5">
-                          <Calendar
-                            size={14}
-                            className="shrink-0 text-ink-muted"
-                          />
-                          <span>{event.dateTime}</span>
-                        </p>
-                      )}
-
-                      {event.location && (
-                        <p className="flex items-center gap-1.5">
-                          <Globe
-                            size={14}
-                            className="shrink-0 text-ink-muted"
-                          />
-                          <span className="truncate">{event.location}</span>
-                        </p>
-                      )}
-                    </div>
-                  </div>
-                </Link>
-              ))}
-            </div>
-          )}
-        </aside>
       </div>
+
     </div>
   );
 }

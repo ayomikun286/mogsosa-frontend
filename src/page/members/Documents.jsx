@@ -13,7 +13,7 @@ const DEFAULT_DOCUMENT_GROUPS = [
         fileType: "PDF",
         fileSize: "420 KB",
         updatedAt: "15 November 2026",
-        isDemo: true,
+        isDemo: false,
         downloadUrl: null,
       },
       {
@@ -23,7 +23,7 @@ const DEFAULT_DOCUMENT_GROUPS = [
         fileType: "DOCX",
         fileSize: "95 KB",
         updatedAt: "22 October 2026",
-        isDemo: true,
+        isDemo: false,
         downloadUrl: null,
       },
     ],
@@ -39,7 +39,7 @@ const DEFAULT_DOCUMENT_GROUPS = [
         fileType: "PDF",
         fileSize: "180 KB",
         updatedAt: "10 November 2026",
-        isDemo: true,
+        isDemo: false,
         downloadUrl: null,
       },
       {
@@ -49,7 +49,7 @@ const DEFAULT_DOCUMENT_GROUPS = [
         fileType: "PDF",
         fileSize: "260 KB",
         updatedAt: "30 October 2026",
-        isDemo: true,
+        isDemo: false,
         downloadUrl: null,
       },
     ],
@@ -65,7 +65,7 @@ const DEFAULT_DOCUMENT_GROUPS = [
         fileType: "PDF",
         fileSize: "310 KB",
         updatedAt: "15 October 2026",
-        isDemo: true,
+        isDemo: false,
         downloadUrl: null,
       },
     ],
@@ -104,18 +104,7 @@ function Documents({
       </div>
 
       {/* Demonstration Content Notice */}
-      {isDemoBannerVisible && (
-        <div className="rounded-2xl border border-sky-200/80 bg-[#f2f7fc] px-5 py-4 shadow-2xs space-y-1">
-          <div className="flex items-center gap-2 text-sm font-semibold text-sky-950">
-            <FlaskConical size={16} strokeWidth={1.9} className="text-sky-800" />
-            <span>Demonstration content</span>
-          </div>
-          <p className="text-xs sm:text-sm text-sky-900/90 pl-6">
-            These documents are examples. Downloads will be available once
-            approved documents are uploaded.
-          </p>
-        </div>
-      )}
+     
 
       {/* Document Groups */}
       <div className="space-y-8">
