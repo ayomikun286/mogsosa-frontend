@@ -21,6 +21,9 @@ import {
   getMemberClassSetAnnouncements,
 } from "../../services/member/getMemberAnnouncementService.js";
 
+import { getMemberEvents } from "../../services/admin/eventService.js";
+import { useAuth } from "../../context/AuthContext";
+
 function formatDate(dateValue) {
   if (!dateValue) return "";
 
@@ -53,13 +56,71 @@ function getAudienceLabel(audience) {
   return labels[audience] || "Members";
 }
 
+function getId(value) {
+  if (!value) return "";
+
+  if (typeof value === "object") {
+    return String(value._id || value.id || "");
+  }
+
+  return String(value);
+}
+
+function getEventDateParts(startAt) {
+  const date = new Date(startAt);
+
+  if (Number.isNaN(date.getTime())) {
+    return {
+      month: "—",
+      day: "—",
+      year: "",
+    };
+  }
+
+  return {
+    month: date.toLocaleDateString("en-GB", {
+      month: "short",
+    }),
+    day: date.toLocaleDateString("en-GB", {
+      day: "2-digit",
+    }),
+    year: date.toLocaleDateString("en-GB", {
+      year: "numeric",
+    }),
+  };
+}
+
+function formatEventDateTime(startAt) {
+  const date = new Date(startAt);
+
+  if (Number.isNaN(date.getTime())) return "";
+
+  return date.toLocaleString("en-GB", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
+function getEventLocation(event) {
+  if (event.venue?.name) return event.venue.name;
+  if (event.venue?.address) return event.venue.address;
+
+  if (event.format === "virtual") return "Online event";
+  if (event.format === "hybrid") return "Hybrid event";
+
+  return "";
+}
+
 function SetNoticesAndEventsSection({
   noticesTitle = "Set notices",
   eventsTitle = "Reunions and events",
-  events = [],
   onShareNotice = null,
 }) {
   const location = useLocation();
+  const { user } = useAuth();
 
   const [notices, setNotices] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -67,6 +128,14 @@ function SetNoticesAndEventsSection({
   const [copiedId, setCopiedId] = useState(null);
   const [refreshKey, setRefreshKey] = useState(0);
 
+  const [events, setEvents] = useState([]);
+  const [eventsLoading, setEventsLoading] = useState(true);
+  const [eventsError, setEventsError] = useState("");
+  const [eventsRefreshKey, setEventsRefreshKey] = useState(0);
+
+  const memberYearSetId = getId(user?.yearSetId);
+
+  // Fetch Class Set notices
   useEffect(() => {
     let isMounted = true;
 
@@ -102,6 +171,58 @@ function SetNoticesAndEventsSection({
       isMounted = false;
     };
   }, [refreshKey]);
+
+  // Fetch and filter Class Set events independently
+  useEffect(() => {
+    let isMounted = true;
+
+    const fetchEvents = async () => {
+      if (!memberYearSetId) {
+        setEvents([]);
+        setEventsError("");
+        setEventsLoading(false);
+        return;
+      }
+
+      try {
+        setEventsLoading(true);
+        setEventsError("");
+
+        const response = await getMemberEvents({
+          page: 1,
+          limit: 50,
+        });
+
+        if (!isMounted) return;
+
+        const memberSetEvents = (response.events || []).filter(
+          (event) =>
+            Array.isArray(event.yearSetIds) &&
+            event.yearSetIds.some(
+              (yearSet) => getId(yearSet) === memberYearSetId
+            )
+        );
+
+        setEvents(memberSetEvents);
+      } catch (err) {
+        if (!isMounted) return;
+
+        setEventsError(
+          err.message || "Unable to load your Class Set events."
+        );
+      } finally {
+        if (isMounted) {
+          setEventsLoading(false);
+        }
+      }
+    };
+
+    fetchEvents();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [memberYearSetId, eventsRefreshKey]);
 
   const getNoticeDetailsUrl = (item) => {
     return `/announcements/${encodeURIComponent(item.slug)}`;
@@ -356,6 +477,131 @@ function SetNoticesAndEventsSection({
     });
   };
 
+  const renderEvents = () => {
+    if (eventsLoading) {
+      return (
+        <div className="flex items-center justify-center gap-3 rounded-2xl border border-ivory-200 bg-white p-8 text-sm text-ink-muted">
+          <LoaderCircle
+            size={20}
+            className="animate-spin text-heritage-800"
+          />
+          <span>Loading Class Set events...</span>
+        </div>
+      );
+    }
+
+    if (eventsError) {
+      return (
+        <div className="rounded-2xl border border-red-200 bg-white p-6 space-y-3">
+          <p className="text-sm text-red-700">{eventsError}</p>
+
+          <button
+            type="button"
+            onClick={() =>
+              setEventsRefreshKey((current) => current + 1)
+            }
+            className="inline-flex items-center gap-2 text-sm font-semibold text-heritage-800 hover:text-heritage-950"
+          >
+            <RefreshCw size={14} />
+            Try again
+          </button>
+        </div>
+      );
+    }
+
+    if (!events.length) {
+      return (
+        <div className="rounded-2xl border border-ivory-200 bg-white p-6 text-center space-y-2">
+          <Calendar
+            size={24}
+            className="mx-auto text-heritage-800/60"
+          />
+
+          <h3 className="font-heading text-lg font-semibold text-heritage-950">
+            No upcoming events
+          </h3>
+
+          <p className="text-sm leading-relaxed text-ink-muted">
+            There are no published reunions or events for your Class Set at the moment.
+          </p>
+        </div>
+      );
+    }
+
+    return events.map((event) => {
+      const dateParts = getEventDateParts(event.startAt);
+      const dateTime = formatEventDateTime(event.startAt);
+      const eventLocation = getEventLocation(event);
+
+      return (
+        <Link
+          key={event._id}
+          to={`/dashboard/member/events/${encodeURIComponent(event.slug)}`}
+          state={{
+            source: "class-set",
+            from: location.pathname,
+          }}
+          className="group flex items-stretch gap-4 rounded-2xl border border-ivory-200/90 bg-white p-4 sm:p-5 shadow-2xs transition-all hover:border-heritage-800/35 hover:bg-[#fffdfb]"
+        >
+          <div className="flex w-16 shrink-0 flex-col items-center justify-center rounded-xl border border-red-200/80 bg-[#fdf3f2] px-2 py-3 text-center">
+            <span className="text-[11px] font-semibold tracking-wider uppercase text-heritage-800">
+              {dateParts.month}
+            </span>
+
+            <span className="font-heading text-2xl font-semibold leading-tight text-heritage-950">
+              {dateParts.day}
+            </span>
+
+            <span className="text-[11px] font-medium text-ink-muted">
+              {dateParts.year}
+            </span>
+          </div>
+
+          <div className="min-w-0 flex-1 space-y-2">
+            <div className="flex flex-wrap items-center gap-1.5 text-xs">
+              <span className="inline-flex items-center gap-1 rounded-full border border-sky-200 bg-[#f2f7fc] px-2.5 py-0.5 font-medium text-sky-900">
+                <HelpCircle size={11} />
+                <span>Class Set event</span>
+              </span>
+
+              {event.eventType && (
+                <span className="font-medium text-ink-muted">
+                  {formatCategory(event.eventType)}
+                </span>
+              )}
+            </div>
+
+            <h3 className="font-heading text-lg font-semibold leading-snug text-heritage-950 group-hover:text-heritage-800 transition-colors">
+              {event.title}
+            </h3>
+
+            {event.description && (
+              <p className="text-xs sm:text-sm leading-relaxed text-ink-muted line-clamp-2">
+                {event.description}
+              </p>
+            )}
+
+            <div className="pt-1 space-y-1 text-xs text-ink-muted">
+              {dateTime && (
+                <p className="flex items-center gap-1.5">
+                  <Calendar size={13} className="shrink-0" />
+                  <span>{dateTime}</span>
+                </p>
+              )}
+
+              {eventLocation && (
+                <p className="flex items-center gap-1.5">
+                  <MapPin size={13} className="shrink-0" />
+                  <span className="truncate">{eventLocation}</span>
+                </p>
+              )}
+            </div>
+          </div>
+        </Link>
+      );
+    });
+  };
+
   return (
     <section
       aria-label="Set notices and reunions"
@@ -382,93 +628,20 @@ function SetNoticesAndEventsSection({
 
       {/* Right Column: Reunions and events */}
       <div className="lg:col-span-5 space-y-4">
-        <h2 className="font-heading text-xl sm:text-2xl font-semibold tracking-tight text-heritage-950">
-          {eventsTitle}
-        </h2>
+        <div className="flex items-center gap-2.5">
+          <Calendar
+            size={19}
+            strokeWidth={1.8}
+            className="text-heritage-800"
+          />
+
+          <h2 className="font-heading text-xl sm:text-2xl font-semibold tracking-tight text-heritage-950">
+            {eventsTitle}
+          </h2>
+        </div>
 
         <div className="space-y-4">
-          {events.length > 0 ? (
-            events.map((event) => (
-              <Link
-                key={event.id}
-                to={event.to}
-                className="group flex items-stretch gap-4 rounded-2xl border border-ivory-200/90 bg-white p-4 sm:p-5 shadow-2xs transition-all hover:border-heritage-800/35 hover:bg-[#fffdfb]"
-              >
-                <div className="flex w-16 shrink-0 flex-col items-center justify-center rounded-xl border border-red-200/80 bg-[#fdf3f2] px-2 py-3 text-center">
-                  <span className="text-[11px] font-semibold tracking-wider uppercase text-heritage-800">
-                    {event.month}
-                  </span>
-
-                  <span className="font-heading text-2xl font-semibold leading-tight text-heritage-950">
-                    {event.day}
-                  </span>
-
-                  <span className="text-[11px] font-medium text-ink-muted">
-                    {event.year}
-                  </span>
-                </div>
-
-                <div className="min-w-0 flex-1 space-y-2">
-                  <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                    {event.statusLabel && (
-                      <span className="inline-flex items-center gap-1 rounded-full border border-red-200/80 bg-[#fdf3f2] px-2.5 py-0.5 font-semibold text-heritage-800">
-                        <AlertTriangle size={11} />
-                        <span>{event.statusLabel}</span>
-                      </span>
-                    )}
-
-                    {event.setLabel && (
-                      <span className="inline-flex items-center gap-1 rounded-full border border-sky-200 bg-[#f2f7fc] px-2.5 py-0.5 font-medium text-sky-900">
-                        <HelpCircle size={11} />
-                        <span>{event.setLabel}</span>
-                      </span>
-                    )}
-                  </div>
-
-                  <h3 className="font-heading text-lg font-semibold leading-snug text-heritage-950 group-hover:text-heritage-800 transition-colors">
-                    {event.title}
-                  </h3>
-
-                  {event.description && (
-                    <p className="text-xs sm:text-sm leading-relaxed text-ink-muted">
-                      {event.description}
-                    </p>
-                  )}
-
-                  <div className="pt-1 space-y-1 text-xs text-ink-muted">
-                    {event.dateTime && (
-                      <p className="flex items-center gap-1.5">
-                        <Calendar size={13} className="shrink-0" />
-                        <span>{event.dateTime}</span>
-                      </p>
-                    )}
-
-                    {event.location && (
-                      <p className="flex items-center gap-1.5">
-                        <MapPin size={13} className="shrink-0" />
-                        <span className="truncate">{event.location}</span>
-                      </p>
-                    )}
-                  </div>
-                </div>
-              </Link>
-            ))
-          ) : (
-            <div className="rounded-2xl border border-ivory-200 bg-white p-6 text-center space-y-2">
-              <Calendar
-                size={24}
-                className="mx-auto text-heritage-800/60"
-              />
-
-              <h3 className="font-heading text-lg font-semibold text-heritage-950">
-                No upcoming events
-              </h3>
-
-              <p className="text-sm leading-relaxed text-ink-muted">
-                There are no upcoming reunions or events to display at the moment.
-              </p>
-            </div>
-          )}
+          {renderEvents()}
         </div>
       </div>
     </section>

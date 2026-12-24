@@ -12,6 +12,8 @@ import {
   CheckCircle2,
 } from "lucide-react";
 
+import {changePassword} from "../../services/member/accountService.js";
+
 function PasswordInput({
   id,
   label,
@@ -80,7 +82,7 @@ function ToggleSwitch({ checked, onChange, label, disabled = false }) {
 }
 
 function AccountSettings({
-  onUpdatePassword = null,
+  onUpdatePassword = changePassword,
   onChangeNotifications = null,
   onRequestDataCopy = null,
   onCloseAccount = null,
@@ -290,7 +292,7 @@ function AccountSettings({
       </section>
 
       {/* Section 2: Two-step sign-in */}
-      <section
+      {/* <section
         aria-labelledby="two-step-heading"
         className="rounded-3xl border border-ivory-200 bg-white p-6 sm:p-8 shadow-2xs"
       >
@@ -326,7 +328,7 @@ function AccountSettings({
             </p>
           </div>
         </div>
-      </section>
+      </section> */}
 
       {/* Section 3: Notifications */}
       <section

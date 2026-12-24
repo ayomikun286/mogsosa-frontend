@@ -135,7 +135,7 @@ function AdminProfileDropdown({
               <span>Switch to member area</span>
             </Link>
             <Link
-              to="/dashboard/admin/profile"
+              to="/dashboard/member/profile"
               role="menuitem"
               onClick={handleLinkClick}
               className="block px-4 py-2.5 text-sm font-medium text-heritage-950 hover:bg-ivory-50 transition-colors"

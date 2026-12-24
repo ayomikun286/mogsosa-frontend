@@ -25,7 +25,7 @@ import {
 import { useAuth } from "../../context/AuthContext";
 import EventResourcesSection from "../../sections/admin/EventResourcesSection.jsx";
 import { getManagedEventById } from "../../services/admin/eventService.js";
-
+import EventAttendanceSection from "../../sections/admin/EventAttendanceSection.jsx";
 const STATUS_STYLES = {
   draft: "border-ivory-300 bg-[#faf7f2] text-heritage-800",
   pending_pro_review: "border-amber-200 bg-amber-50 text-amber-800",
@@ -415,11 +415,9 @@ function AdminEventDetails() {
             </section>
           )}
 
-          <EventResourcesSection
-            event={event}
-            user={user}
-          />
+          <EventResourcesSection event={event} user={user} />
 
+          <EventAttendanceSection event={event} user={user} />
           {/* Bottom Back & Share Actions */}
           <div className="pt-6 border-t border-ivory-200 flex flex-wrap items-center justify-between gap-4">
             <Link

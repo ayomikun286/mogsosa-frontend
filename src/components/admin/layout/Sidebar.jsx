@@ -104,6 +104,12 @@ const CONTENT_NAV = [
     icon: Archive,
     roles: ["executive", "pro", "yearSetLeader"],
   },
+  {
+    label: "Documents",
+    to: "/dashboard/admin/documents",
+    icon: FileText,
+    roles: ["pro", "executive"],
+},
 ];
 
 const GOVERNANCE_NAV = [

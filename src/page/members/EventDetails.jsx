@@ -20,7 +20,15 @@ import {
   Video
 } from "lucide-react";
 
-import { getMemberEventBySlug } from "../../services/admin/eventService.js";
+
+
+import {
+  getMemberEventBySlug,
+  registerForEvent,
+  cancelEventRegistration,
+  getMyEventRegistration,
+} from "../../services/admin/eventService.js";
+
 
 // -----------------------------
 // Formatting helpers
@@ -224,6 +232,52 @@ function EventDetails() {
   const [error, setError] = useState("");
   const [copiedLink, setCopiedLink] = useState(false);
 
+
+  const [registration, setRegistration] = useState(null);
+  const [registrationLoading, setRegistrationLoading] = useState(false);
+  const [registrationActionLoading, setRegistrationActionLoading] = useState(false);
+  const [registrationError, setRegistrationError] = useState("");
+  const [registrationMessage, setRegistrationMessage] = useState("");
+
+
+
+  useEffect(() => {
+    if (!event?._id || !event.registrationEnabled) return;
+
+    let isMounted = true;
+
+    const fetchRegistration = async () => {
+      try {
+        setRegistrationLoading(true);
+        setRegistrationError("");
+
+        const response = await getMyEventRegistration(event._id);
+
+        if (isMounted) {
+          setRegistration(response?.registration || null);
+        }
+      } catch (err) {
+        if (isMounted) {
+          setRegistrationError(
+            err.message || "Unable to check your registration."
+          );
+        }
+      } finally {
+        if (isMounted) {
+          setRegistrationLoading(false);
+        }
+      }
+    };
+
+    fetchRegistration();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [event?._id, event?.registrationEnabled]);
+
+
+
   useEffect(() => {
     let isMounted = true;
 
@@ -266,6 +320,58 @@ function EventDetails() {
     };
   }, [slug]);
 
+
+
+
+  const handleRegister = async () => {
+    if (!event?._id || registrationActionLoading) return;
+
+    try {
+      setRegistrationActionLoading(true);
+      setRegistrationError("");
+      setRegistrationMessage("");
+
+      const response = await registerForEvent(event._id);
+
+      setRegistration(response?.registration || null);
+      setRegistrationMessage("You have successfully registered for this event.");
+    } catch (err) {
+      setRegistrationError(
+        err.message || "Unable to register for this event."
+      );
+    } finally {
+      setRegistrationActionLoading(false);
+    }
+  };
+
+  const handleCancelRegistration = async () => {
+    if (!event?._id || registrationActionLoading) return;
+
+    const confirmed = window.confirm(
+      "Are you sure you want to cancel your event registration?"
+    );
+
+    if (!confirmed) return;
+
+    try {
+      setRegistrationActionLoading(true);
+      setRegistrationError("");
+      setRegistrationMessage("");
+
+      const response = await cancelEventRegistration(event._id);
+
+      setRegistration(response?.registration || null);
+      setRegistrationMessage("Your event registration has been cancelled.");
+    } catch (err) {
+      setRegistrationError(
+        err.message || "Unable to cancel your registration."
+      );
+    } finally {
+      setRegistrationActionLoading(false);
+    }
+  };
+
+
   const shareUrl = useMemo(() => {
     if (!event?.slug) return "";
 
@@ -283,6 +389,9 @@ function EventDetails() {
       email: `mailto:?subject=${encodedText}&body=${encodedText}%0A${encodedUrl}`,
     };
   }, [event, shareUrl]);
+
+
+
 
   const handleCopyLink = async () => {
     try {
@@ -347,6 +456,36 @@ function EventDetails() {
   const hasOnlineMeeting = ["virtual", "hybrid"].includes(event.format);
   const joiningUrl = event.onlineMeeting?.joiningUrl;
   const joiningInstructions = event.onlineMeeting?.instructions;
+
+
+  const isRegistered = registration?.status === "registered";
+
+  const registrationDeadlinePassed =
+    event.registrationDeadline &&
+    new Date(event.registrationDeadline).getTime() <= Date.now();
+
+  const eventHasEnded =
+    event.endAt &&
+    new Date(event.endAt).getTime() <= Date.now();
+
+  const registrationClosed =
+    !event.registrationEnabled ||
+    registrationDeadlinePassed ||
+    eventHasEnded;
+
+
+
+  const registrationStats = event.registrationStats || {};
+
+  const capacity = registrationStats.capacity;
+  const registeredCount = registrationStats.registered || 0;
+  const remainingSpaces = registrationStats.remaining;
+
+  const registrationPercentage =
+    capacity > 0
+      ? Math.min((registeredCount / capacity) * 100, 100)
+      : 0;
+
 
   return (
     <div className="space-y-8">
@@ -430,76 +569,76 @@ function EventDetails() {
           )}
 
           {/* Event Resources */}
-{Array.isArray(event.resources) && event.resources.length > 0 && (
-  <section
-    aria-labelledby="event-resources-heading"
-    className="space-y-3.5"
-  >
-    <div className="space-y-1">
-      <h2
-        id="event-resources-heading"
-        className="font-heading text-2xl font-semibold tracking-tight text-heritage-950"
-      >
-        Event resources
-      </h2>
-
-      <p className="text-sm text-ink-muted">
-        Documents, recordings and other materials shared for this event.
-      </p>
-    </div>
-
-    <div className="space-y-3">
-      {event.resources
-        .filter((resource) => resource?.url)
-        .map((resource) => (
-          <div
-            key={resource._id || resource.publicId || resource.url}
-            className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-2xl border border-ivory-200 bg-white p-4 shadow-2xs"
-          >
-            <div className="flex min-w-0 items-start gap-3">
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#faf7f2] text-heritage-800">
-                {resource.type === "recording" ? (
-                  <Video size={20} />
-                ) : (
-                  <FileText size={20} />
-                )}
-              </div>
-
-              <div className="min-w-0 space-y-1">
-                <h3 className="break-words text-sm font-semibold text-heritage-950">
-                  {resource.title}
-                </h3>
-
-                <p className="text-xs font-medium text-heritage-800">
-                  {getResourceTypeLabel(resource.type)}
-                </p>
-
-                {resource.description && (
-                  <p className="text-xs leading-relaxed text-ink-muted">
-                    {resource.description}
-                  </p>
-                )}
-              </div>
-            </div>
-
-            <a
-              href={resource.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border border-ivory-300 bg-[#faf7f2] px-4 py-2.5 text-xs font-semibold text-heritage-950 transition-colors hover:border-heritage-800/40 hover:bg-ivory-100"
+          {Array.isArray(event.resources) && event.resources.length > 0 && (
+            <section
+              aria-labelledby="event-resources-heading"
+              className="space-y-3.5"
             >
-              <span>
-                {resource.sourceType === "external_link"
-                  ? "Visit resource"
-                  : "Open document"}
-              </span>
-              <ExternalLink size={14} />
-            </a>
-          </div>
-        ))}
-    </div>
-  </section>
-)}
+              <div className="space-y-1">
+                <h2
+                  id="event-resources-heading"
+                  className="font-heading text-2xl font-semibold tracking-tight text-heritage-950"
+                >
+                  Event resources
+                </h2>
+
+                <p className="text-sm text-ink-muted">
+                  Documents, recordings and other materials shared for this event.
+                </p>
+              </div>
+
+              <div className="space-y-3">
+                {event.resources
+                  .filter((resource) => resource?.url)
+                  .map((resource) => (
+                    <div
+                      key={resource._id || resource.publicId || resource.url}
+                      className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-2xl border border-ivory-200 bg-white p-4 shadow-2xs"
+                    >
+                      <div className="flex min-w-0 items-start gap-3">
+                        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#faf7f2] text-heritage-800">
+                          {resource.type === "recording" ? (
+                            <Video size={20} />
+                          ) : (
+                            <FileText size={20} />
+                          )}
+                        </div>
+
+                        <div className="min-w-0 space-y-1">
+                          <h3 className="break-words text-sm font-semibold text-heritage-950">
+                            {resource.title}
+                          </h3>
+
+                          <p className="text-xs font-medium text-heritage-800">
+                            {getResourceTypeLabel(resource.type)}
+                          </p>
+
+                          {resource.description && (
+                            <p className="text-xs leading-relaxed text-ink-muted">
+                              {resource.description}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+
+                      <a
+                        href={resource.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border border-ivory-300 bg-[#faf7f2] px-4 py-2.5 text-xs font-semibold text-heritage-950 transition-colors hover:border-heritage-800/40 hover:bg-ivory-100"
+                      >
+                        <span>
+                          {resource.sourceType === "external_link"
+                            ? "Visit resource"
+                            : "Open document"}
+                        </span>
+                        <ExternalLink size={14} />
+                      </a>
+                    </div>
+                  ))}
+              </div>
+            </section>
+          )}
 
           {/* Bottom Back & Share Actions */}
           <div className="pt-6 border-t border-ivory-200 flex flex-wrap items-center justify-between gap-4">
@@ -558,7 +697,7 @@ function EventDetails() {
                         text: event.subtitle || event.description,
                         url: shareUrl,
                       })
-                      .catch(() => {});
+                      .catch(() => { });
                   } else {
                     handleCopyLink();
                   }
@@ -705,31 +844,135 @@ function EventDetails() {
             </div>
           </div>
 
-          {/* Registration Information */}
+          {/* Event Registration */}
           {event.registrationEnabled && (
-            <div className="rounded-2xl border border-red-200/80 bg-[#fdf7f6] p-5 shadow-2xs space-y-2">
-              <h2 className="font-heading text-xl font-semibold text-heritage-950">
-                Registration information
-              </h2>
+            <div className="rounded-2xl border border-red-200/80 bg-[#fdf7f6] p-5 shadow-2xs space-y-4">
+              <div className="space-y-1">
+                {capacity !== null && capacity !== undefined && (
+                  <div className="space-y-3 rounded-xl border border-ivory-200 bg-white p-4">
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-xs text-ink-muted">
+                        Registration capacity
+                      </span>
 
-              {event.registrationNote && (
-                <p className="text-xs sm:text-sm text-ink-muted">
-                  {event.registrationNote}
-                </p>
+                      <span className="text-sm font-semibold text-heritage-950">
+                        {registeredCount} / {capacity}
+                      </span>
+                    </div>
+
+                    <div className="h-2 overflow-hidden rounded-full bg-ivory-200">
+                      <div
+                        className="h-full rounded-full bg-heritage-800 transition-all"
+                        style={{ width: `${registrationPercentage}%` }}
+                      />
+                    </div>
+
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="text-ink-muted">
+                        {registeredCount} registered
+                      </span>
+
+                      <span className={`font-semibold ${remainingSpaces === 0 ? "text-red-700" : "text-emerald-800"
+                        }`}>
+                        {remainingSpaces} spaces left
+                      </span>
+                    </div>
+                  </div>
+                )}
+                <h2 className="font-heading text-xl font-semibold text-heritage-950">
+                  Event registration
+                </h2>
+
+                {event.registrationNote && (
+                  <p className="text-xs sm:text-sm text-ink-muted">
+                    {event.registrationNote}
+                  </p>
+                )}
+
+                {event.registrationDeadline && (
+                  <p className="text-xs text-ink-muted">
+                    Registration deadline:{" "}
+                    <span className="font-semibold text-heritage-950">
+                      {formatDate(event.registrationDeadline, event.timezone)}
+                    </span>
+                  </p>
+                )}
+              </div>
+
+              {registrationLoading ? (
+                <div className="flex items-center gap-2 text-sm text-ink-muted">
+                  <div className="h-4 w-4 animate-spin rounded-full border-2 border-ivory-300 border-t-heritage-800" />
+                  Checking your registration...
+                </div>
+              ) : (
+                <>
+                  {registrationError && (
+                    <div className="rounded-xl border border-red-200 bg-white p-3 text-xs text-red-700">
+                      {registrationError}
+                    </div>
+                  )}
+
+                  {registrationMessage && (
+                    <div className="rounded-xl border border-emerald-200 bg-white p-3 text-xs text-emerald-800">
+                      {registrationMessage}
+                    </div>
+                  )}
+
+                  {isRegistered ? (
+                    <>
+                      <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-[#edf8f1] p-3">
+                        <Check size={17} className="shrink-0 text-emerald-700" />
+
+                        <div>
+                          <p className="text-sm font-semibold text-emerald-900">
+                            You're registered
+                          </p>
+
+                          <p className="text-xs text-emerald-800">
+                            Your registration for this event is confirmed.
+                          </p>
+                        </div>
+                      </div>
+
+                      {!eventHasEnded && (
+                        <button
+                          type="button"
+                          onClick={handleCancelRegistration}
+                          disabled={registrationActionLoading}
+                          className="w-full rounded-xl border border-red-200 bg-white px-4 py-3 text-sm font-semibold text-red-700 transition-colors hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-60"
+                        >
+                          {registrationActionLoading
+                            ? "Please wait..."
+                            : "Cancel registration"}
+                        </button>
+                      )}
+                    </>
+                  ) : registrationClosed ? (
+                    <div className="rounded-xl border border-ivory-200 bg-white p-3">
+                      <p className="text-sm font-semibold text-heritage-950">
+                        Registration is closed
+                      </p>
+
+                      <p className="mt-1 text-xs text-ink-muted">
+                        Registration is no longer available for this event.
+                      </p>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={handleRegister}
+                      disabled={registrationActionLoading}
+                      className="w-full rounded-xl bg-heritage-800 px-4 py-3 text-sm font-semibold text-white transition-colors hover:bg-heritage-950 disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                      {registrationActionLoading
+                        ? "Registering..."
+                        : registration?.status === "cancelled"
+                          ? "Register again"
+                          : "Register for event"}
+                    </button>
+                  )}
+                </>
               )}
-
-              {event.registrationDeadline && (
-                <p className="text-xs text-ink-muted">
-                  Registration deadline:{" "}
-                  <span className="font-semibold text-heritage-950">
-                    {formatDate(event.registrationDeadline, event.timezone)}
-                  </span>
-                </p>
-              )}
-
-              <p className="text-xs text-ink-muted">
-                Contact the event organisers for registration arrangements.
-              </p>
             </div>
           )}
         </aside>

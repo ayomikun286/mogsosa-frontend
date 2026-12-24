@@ -194,6 +194,20 @@ function EventDetailSection({
     eventItem.registrationEnabled === true &&
     eventItem.status === "upcoming";
 
+  const registrationStats = eventItem.registrationStats || {};
+
+  const capacity = registrationStats.capacity;
+  const registeredCount = registrationStats.registered || 0;
+  const remainingSpaces = registrationStats.remaining;
+
+  const registrationPercentage =
+    capacity > 0
+      ? Math.min((registeredCount / capacity) * 100, 100)
+      : 0;
+
+  const hasCapacity =
+    capacity !== null && capacity !== undefined;
+
   return (
     <section className="py-12 lg:px-12 sm:py-16 bg-ivory-50">
       <Container size="wide">
@@ -408,6 +422,43 @@ function EventDetailSection({
                         eventItem.registrationDeadline
                       ).toLocaleDateString("en-GB")}
                     </p>
+                  )}
+
+
+                  {hasCapacity && (
+                    <div className="space-y-3 rounded-xl border border-rose-200/80 bg-white p-4">
+                      <div className="flex items-center justify-between gap-3">
+                        <span className="text-xs text-ink-muted">
+                          Registration capacity
+                        </span>
+
+                        <span className="text-sm font-semibold text-heritage-950">
+                          {registeredCount} / {capacity}
+                        </span>
+                      </div>
+
+                      <div className="h-2 overflow-hidden rounded-full bg-ivory-200">
+                        <div
+                          className="h-full rounded-full bg-heritage-800 transition-all"
+                          style={{ width: `${registrationPercentage}%` }}
+                        />
+                      </div>
+
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="text-ink-muted">
+                          {registeredCount} registered
+                        </span>
+
+                        <span
+                          className={`font-semibold ${remainingSpaces === 0
+                              ? "text-red-700"
+                              : "text-emerald-800"
+                            }`}
+                        >
+                          {remainingSpaces} spaces left
+                        </span>
+                      </div>
+                    </div>
                   )}
                 </div>
 

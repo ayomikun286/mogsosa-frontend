@@ -20,6 +20,8 @@ import EventDetailPage from "../page/public/EventDetailPage.jsx";
 import Announcements from "../page/public/Announcements.jsx";
 import AnnouncementDetails from "../page/public/AnnouncementDetails.jsx";
 import SocialMediaDirectory from "../page/public/SocialMediaDirectory.jsx";
+import Privacy from "../page/public/Privacy.jsx";
+import Terms from "../page/public/Terms.jsx";
 function PublicRoutes() {
     return (
         <Routes>
@@ -57,8 +59,9 @@ function PublicRoutes() {
 
            <Route path="social-media" element={<SocialMediaDirectory />} />
 
-            {/* <Route path="announcements" element={<Announcements />} /> */}
-            {/* <Route path="announcements" element={<Announcements />} /> */}
+            <Route path="privacy" element={<Privacy />} />
+
+            <Route path="terms" element={<Terms />} />
 
             <Route path="*" element={<NotFoundPage />} />
         </Routes>

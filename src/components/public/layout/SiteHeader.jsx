@@ -1,6 +1,6 @@
 
 import { ChevronDown } from "lucide-react";
-import { Link, useLocation } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import Button from "../ui/Button.jsx";
 
 import {
@@ -11,12 +11,14 @@ import {
   LuPhone,
   LuSearch,
   LuLogIn,
+  LuLogOut,
   LuMenu,
 } from "react-icons/lu";
 import { FaWhatsapp } from "react-icons/fa";
 import { useEffect, useRef, useState } from "react";
 import Container from "./Container";
 import MobileNav from "../ui/mobileNav.jsx";
+import { useAuth } from "../../../context/AuthContext.jsx";
 
 const ABOUT_LINKS = [
   { label: "The MOGSOSA", to: "/about" },
@@ -42,11 +44,6 @@ const NAV_LINKS = [
   { label: "FAQs", to: "/faqs" },
 ];
 
-/**
- * Checks whether a route is active.
- * - For "/", matches only exact "/".
- * - For other paths, matches exact path or nested sub-paths.
- */
 function isPathActive(currentPathname, targetPath) {
   if (!currentPathname || !targetPath) return false;
 
@@ -60,9 +57,6 @@ function isPathActive(currentPathname, targetPath) {
   );
 }
 
-/**
- * Checks whether any link inside a dropdown group is currently active.
- */
 function isGroupActive(currentPathname, items = []) {
   return items.some((item) => isPathActive(currentPathname, item.to));
 }
@@ -71,6 +65,7 @@ function SiteHeader() {
   const [scrolled, setScrolled] = useState(false);
   const [hideTopBar, setHideTopBar] = useState(false);
   const [openSide, setOpenSide] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
 
   const [aboutDropdownOpen, setAboutDropdownOpen] = useState(false);
   const [newsDropdownOpen, setNewsDropdownOpen] = useState(false);
@@ -81,6 +76,9 @@ function SiteHeader() {
   const contactDropdownRef = useRef(null);
 
   const { pathname } = useLocation();
+  const navigate = useNavigate();
+
+  const { isMember, logout } = useAuth();
 
   const aboutActive = isGroupActive(pathname, ABOUT_LINKS);
   const newsActive = isGroupActive(pathname, NEWS_EVENTS_LINKS);
@@ -94,6 +92,23 @@ function SiteHeader() {
         ? "bg-ivory-200 text-heritage-900"
         : "text-ink-muted hover:bg-ivory-200 hover:text-heritage-900"
     }`;
+  };
+
+  const handleLogout = async () => {
+    if (loggingOut) return;
+
+    try {
+      setLoggingOut(true);
+
+      await logout();
+
+      setOpenSide(false);
+      navigate("/");
+    } catch (error) {
+      window.alert(error.message || "Unable to log out. Please try again.");
+    } finally {
+      setLoggingOut(false);
+    }
   };
 
   // Handle scroll behaviour for the top bar
@@ -251,7 +266,7 @@ function SiteHeader() {
                 </a>
               </div>
 
-              {/* Search and sign in */}
+              {/* Search and account action */}
               <div className="flex items-center gap-4">
                 <button type="button" aria-label="Search">
                   <LuSearch size={18} />
@@ -259,16 +274,34 @@ function SiteHeader() {
 
                 <span className="text-white">|</span>
 
-                <a href="/login" className="whitespace-nowrap">
-                  <LuLogIn
-                    size={16}
-                    className="mr-1 inline md:hidden lg:hidden"
-                  />
+                {isMember ? (
+                  <button
+                    type="button"
+                    onClick={handleLogout}
+                    disabled={loggingOut}
+                    className="flex items-center gap-1 whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    <LuLogOut
+                      size={16}
+                      className="inline md:hidden lg:hidden"
+                    />
 
-                  <span className="hidden md:inline lg:inline">
-                    MOGSOSA Alumni Sign in
-                  </span>
-                </a>
+                    <span className="hidden md:inline lg:inline">
+                      {loggingOut ? "Signing Out..." : "Sign Out"}
+                    </span>
+                  </button>
+                ) : (
+                  <Link to="/login" className="whitespace-nowrap">
+                    <LuLogIn
+                      size={16}
+                      className="mr-1 inline md:hidden lg:hidden"
+                    />
+
+                    <span className="hidden md:inline lg:inline">
+                      MOGSOSA Alumni Sign in
+                    </span>
+                  </Link>
+                )}
               </div>
             </div>
           </Container>
@@ -348,18 +381,13 @@ function SiteHeader() {
                   {aboutDropdownOpen && (
                     <div className="absolute top-12 space-y-2 left-0 bg-white w-full min-w-[265px] p-1 rounded-md border border-ivory-300/50 shadow">
                       {ABOUT_LINKS.map((item) => {
-                        const childActive = isPathActive(
-                          pathname,
-                          item.to
-                        );
+                        const childActive = isPathActive(pathname, item.to);
 
                         return (
                           <Link
                             key={item.label}
                             to={item.to}
-                            aria-current={
-                              childActive ? "page" : undefined
-                            }
+                            aria-current={childActive ? "page" : undefined}
                             className={`block rounded-md px-2.5 py-2 text-[0.95rem] font-medium transition-colors ${
                               childActive
                                 ? "bg-ivory-200 text-heritage-900 font-semibold"
@@ -420,18 +448,13 @@ function SiteHeader() {
                   {newsDropdownOpen && (
                     <div className="absolute space-y-2 top-12 right-0 bg-white w-full min-w-[240px] p-1 rounded-md border border-ivory-300/50 shadow">
                       {NEWS_EVENTS_LINKS.map((item) => {
-                        const childActive = isPathActive(
-                          pathname,
-                          item.to
-                        );
+                        const childActive = isPathActive(pathname, item.to);
 
                         return (
                           <Link
                             key={item.label}
                             to={item.to}
-                            aria-current={
-                              childActive ? "page" : undefined
-                            }
+                            aria-current={childActive ? "page" : undefined}
                             className={`block rounded-md px-2.5 py-2 text-[0.95rem] font-medium transition-colors ${
                               childActive
                                 ? "bg-ivory-200 text-heritage-900 font-semibold"
@@ -468,9 +491,7 @@ function SiteHeader() {
                     <ChevronDown
                       size={15}
                       className={`transition-transform duration-200 ${
-                        contactDropdownOpen
-                          ? "rotate-180"
-                          : "rotate-0"
+                        contactDropdownOpen ? "rotate-180" : "rotate-0"
                       }`}
                     />
                   </button>
@@ -478,18 +499,13 @@ function SiteHeader() {
                   {contactDropdownOpen && (
                     <div className="absolute space-y-2 top-12 right-0 bg-white w-64 p-1 rounded-md border border-ivory-300/50 shadow">
                       {CONTACT_LINKS.map((item) => {
-                        const childActive = isPathActive(
-                          pathname,
-                          item.to
-                        );
+                        const childActive = isPathActive(pathname, item.to);
 
                         return (
                           <Link
                             key={item.to}
                             to={item.to}
-                            aria-current={
-                              childActive ? "page" : undefined
-                            }
+                            aria-current={childActive ? "page" : undefined}
                             className={`block rounded-md px-2.5 py-2.5 text-[0.95rem] font-medium transition-colors ${
                               childActive
                                 ? "bg-ivory-200 text-heritage-900 font-semibold"
@@ -505,12 +521,14 @@ function SiteHeader() {
                 </div>
               </nav>
 
-              {/* Join button */}
+              {/* Join / Portal button */}
               <Link
-                to="/register"
+                to={isMember ? "/dashboard/member" : "/register"}
                 className="hidden lg:inline-block shrink-0 sm:inline-flex"
               >
-                <Button variant="primary">join MOGSOSA</Button>
+                <Button variant="primary">
+                  {isMember ? "Back to Portal" : "Join MOGSOSA"}
+                </Button>
               </Link>
 
               <button
@@ -530,6 +548,8 @@ function SiteHeader() {
         <MobileNav
           onSignIn="/login"
           onJoin="/register"
+          isAuthenticated={isMember}
+          onSignOut={handleLogout}
           onClose={setOpenSide}
         />
       )}

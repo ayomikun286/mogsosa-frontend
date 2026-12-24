@@ -32,12 +32,12 @@ const MEMBERSHIP_NAV = [
     icon: User,
   },
   {
-    label: "My set",
+    label: "My class set ",
     to: "/dashboard/member/my-set",
     icon: Users,
   },
   {
-    label: "Find classmates",
+    label: "Mogsosa directory",
     to: "/dashboard/member/directory",
     icon: UserCheck,
   },

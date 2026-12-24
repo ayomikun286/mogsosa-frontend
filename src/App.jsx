@@ -53,42 +53,42 @@ import SocialMediaPage from "./page/admin/SocialMediaPage.jsx";
 import HeritageManagement from "./page/admin/HeritageManagement.jsx";
 import EventsPage from "./page/admin/EventsPage.jsx";
 import AdminEventDetails from "./page/admin/AdminEventDetails.jsx";
-
+import DocumentsManagement from "./page/admin/DocumentsManagement.jsx";
 function App() {
     return (
         <ActionFeedbackProvider>
             <Routes>
-            {/* ========================================
+                {/* ========================================
                 AUTHENTICATION & GATEWAYS
             ======================================== */}
-            <Route path="/register" element={<Register />} />
-            <Route path="/login" element={<Login />} />
-            <Route path="/pending-verification" element={<PendingVerification />} />
-            <Route path="/verify-email" element={<VerifyEmail />} />
-            <Route path="/verify-email-link" element={<VerifyEmailLink />} />
-            <Route path="/forgot-password" element={<ForgotPassword />} />
-            <Route path="/reset-password" element={<ResetPassword />} />
-            <Route path="/dashboard-gateway" element={<DashboardGateway />} />
-            <Route path="/portal-gateway" element={<PortalGateway />} />
-            {/* ========================================
+                <Route path="/register" element={<Register />} />
+                <Route path="/login" element={<Login />} />
+                <Route path="/pending-verification" element={<PendingVerification />} />
+                <Route path="/verify-email" element={<VerifyEmail />} />
+                <Route path="/verify-email-link" element={<VerifyEmailLink />} />
+                <Route path="/forgot-password" element={<ForgotPassword />} />
+                <Route path="/reset-password" element={<ResetPassword />} />
+                <Route path="/dashboard-gateway" element={<DashboardGateway />} />
+                <Route path="/portal-gateway" element={<PortalGateway />} />
+                {/* ========================================
     PROTECTED MEMBER PORTAL
 ======================================== */}
-            <Route element={<ProtectedRoute />}>
-                <Route path="/dashboard/member" element={<MemberLayout />}>
-                    <Route index element={<Dashboard />} />
+                <Route element={<ProtectedRoute />}>
+                    <Route path="/dashboard/member" element={<MemberLayout />}>
+                        <Route index element={<Dashboard />} />
 
-                    {/* Future protected pages */}
-                    <Route path="profile" element={<MyProfile />} />
-                    <Route path="my-set" element={<MySet />} />
-                    <Route path="directory" element={<FindClassmates />} />
-                    <Route path="announcements" element={<InformationCentre />} />
-                    <Route path="events" element={<Events />} />
-                    <Route path="events/:slug" element={<EventDetails />} />
-                    <Route path="documents" element={<Documents />} />
-                    <Route path="settings" element={<AccountSettings />} />
-                    {/* <Route path="documents" element={<Documents />} /> */}
+                        {/* Future protected pages */}
+                        <Route path="profile" element={<MyProfile />} />
+                        <Route path="my-set" element={<MySet />} />
+                        <Route path="directory" element={<FindClassmates />} />
+                        <Route path="announcements" element={<InformationCentre />} />
+                        <Route path="events" element={<Events />} />
+                        <Route path="events/:slug" element={<EventDetails />} />
+                        <Route path="documents" element={<Documents />} />
+                        <Route path="settings" element={<AccountSettings />} />
+                        {/* <Route path="documents" element={<Documents />} /> */}
+                    </Route>
                 </Route>
-            </Route>
 
 
 
@@ -96,57 +96,60 @@ function App() {
 
 
 
-            {/*=============== ADMIN PAGE =============================*/}
+                {/*=============== ADMIN PAGE =============================*/}
 
-            <Route element={<ProtectedRoute />}>
-                <Route path="/dashboard/admin" element={<AdminLayout />}>
+                <Route element={<ProtectedRoute />}>
+                    <Route path="/dashboard/admin" element={<AdminLayout />}>
 
-                    <Route index element={<Overview />} />
+                        <Route index element={<Overview />} />
                         <Route path="verification" element={<VerificationQueue />} />
                         <Route path="members" element={<MembersPage />} />
                         <Route path="class-sets" element={<GraduatingSetsPage />} />
                         <Route path="approvals" element={<AwaitingExecutiveApproval />} />
                         <Route path="role" element={<RolesAndAccess />} />
                         <Route path="announcement" element={<AnnouncementsPage />} />
-                    
+
                         <Route path="set-update" element={<ClassSetUpdates />} />
                         <Route path="media" element={<ImagesAndDocuments />} />
+                        <Route
+                            path="documents"
+                            element={<DocumentsManagement />}
+                        />
+                        <Route path="social-media" element={<SocialMediaPage />} />
 
-                         <Route path="social-media" element={<SocialMediaPage />} />
-                         
-                          <Route path="audit-log" element={<AuditLog />} />
-                          
-                           <Route path="heritage-archive" element={<HeritageManagement />} />
-                            <Route path="events" element={<EventsPage />} />
+                        <Route path="audit-log" element={<AuditLog />} />
 
-                            
-                             <Route path="events/:eventId" element={<AdminEventDetails />} />
+                        <Route path="heritage-archive" element={<HeritageManagement />} />
+                        <Route path="events" element={<EventsPage />} />
 
 
-                              {/* <Route path="events" element={<EventsPage />} /> */}
-                               {/* <Route path="events" element={<EventsPage />} /> */}
-                                {/* <Route path="events" element={<EventsPage />} /> */}
-                                 {/* <Route path="events" element={<EventsPage />} /> */}
+                        <Route path="events/:eventId" element={<AdminEventDetails />} />
+
+
+                        {/* <Route path="events" element={<EventsPage />} /> */}
+                        {/* <Route path="events" element={<EventsPage />} /> */}
+                        {/* <Route path="events" element={<EventsPage />} /> */}
+                        {/* <Route path="events" element={<EventsPage />} /> */}
+
+
+                    </Route>
 
 
                 </Route>
-            
-            
-            </Route>
 
-            {/* ========================================
+                {/* ========================================
                 PUBLIC WEBSITE
             ======================================== */}
-            <Route
-                path="/*"
-                element={
-                    <>
-                        <PublicRoutes />
-                        <BackToTop />
-                    </>
-                }
-            />
-        </Routes>
+                <Route
+                    path="/*"
+                    element={
+                        <>
+                            <PublicRoutes />
+                            <BackToTop />
+                        </>
+                    }
+                />
+            </Routes>
         </ActionFeedbackProvider>
     );
 }

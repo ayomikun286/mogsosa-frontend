@@ -12,10 +12,14 @@ import {
   Calendar,
   MapPin,
   Check,
+  Clock,
+  FileText,
+  ExternalLink,
 } from "lucide-react";
 
 import Container from "../../components/public/layout/Container.jsx";
 import { getPublicAnnouncements } from "../../services/Announcement/announcementService.js";
+import { getPublicEvents } from "../../services/admin/eventService.js";
 
 const CATEGORY_MAP = {
   general_news: "General News",
@@ -62,29 +66,83 @@ function formatAnnouncement(announcement) {
   };
 }
 
+function formatEventDate(dateValue, timezone = "Africa/Lagos") {
+  if (!dateValue) return null;
+
+  const date = new Date(dateValue);
+
+  if (Number.isNaN(date.getTime())) return null;
+
+  return {
+    month: new Intl.DateTimeFormat("en-GB", {
+      month: "short",
+      timeZone: timezone,
+    }).format(date),
+    day: new Intl.DateTimeFormat("en-GB", {
+      day: "2-digit",
+      timeZone: timezone,
+    }).format(date),
+    year: new Intl.DateTimeFormat("en-GB", {
+      year: "numeric",
+      timeZone: timezone,
+    }).format(date),
+    fullDate: new Intl.DateTimeFormat("en-GB", {
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+      timeZone: timezone,
+    }).format(date),
+    time: new Intl.DateTimeFormat("en-GB", {
+      hour: "numeric",
+      minute: "2-digit",
+      timeZone: timezone,
+    }).format(date),
+  };
+}
+
+function getEventLocation(event) {
+  if (event.format === "virtual") {
+    return "Online event";
+  }
+
+  if (event.format === "hybrid") {
+    return event.venue?.name
+      ? `${event.venue.name} · Online`
+      : "In person and online";
+  }
+
+  return (
+    event.venue?.name ||
+    event.venue?.address ||
+    "Venue to be announced"
+  );
+}
+
+function getEventFormatLabel(format) {
+  const labels = {
+    in_person: "In person",
+    virtual: "Virtual",
+    hybrid: "Hybrid",
+  };
+
+  return labels[format] || "Event";
+}
+
 function AnnouncementsAndActivities({
-  activities = [
-    {
-      id: "agm-2027",
-      month: "FEB",
-      day: "20",
-      year: "2027",
-      statusLabel: "Upcoming",
-      title: "Example: Annual General Meeting",
-      dateTime: "20 February 2027, 10:00 WAT",
-      location: "In person and online: Venue to be confirmed",
-      slug: "/events/agm-2027",
-    },
-  ],
   announcementsTo = "/announcements",
   eventsTo = "/events",
 }) {
   const [announcements, setAnnouncements] = useState([]);
+  const [events, setEvents] = useState([]);
+
   const [loading, setLoading] = useState(true);
+  const [eventsLoading, setEventsLoading] = useState(true);
+
   const [error, setError] = useState("");
+  const [eventsError, setEventsError] = useState("");
+
   const [copiedId, setCopiedId] = useState(null);
 
-  // Fetch announcements using the same public service as the announcements page
   const fetchAnnouncements = async () => {
     try {
       setLoading(true);
@@ -111,8 +169,52 @@ function AnnouncementsAndActivities({
     }
   };
 
+  const fetchEvents = async () => {
+    try {
+      setEventsLoading(true);
+      setEventsError("");
+
+      const response = await getPublicEvents({
+        page: 1,
+        limit: 50,
+      });
+
+      const now = Date.now();
+
+      const upcomingEvents = (response.events || [])
+        .filter((event) => {
+          const eventDate = new Date(
+            event.endAt || event.startAt
+          ).getTime();
+
+          return (
+            event.startAt &&
+            !Number.isNaN(eventDate) &&
+            eventDate >= now
+          );
+        })
+        .sort(
+          (a, b) =>
+            new Date(a.startAt).getTime() -
+            new Date(b.startAt).getTime()
+        )
+        .slice(0, 3);
+
+      setEvents(upcomingEvents);
+    } catch (error) {
+      console.error("Homepage events error:", error);
+
+      setEventsError(
+        error.message || "Unable to load upcoming events."
+      );
+    } finally {
+      setEventsLoading(false);
+    }
+  };
+
   useEffect(() => {
     fetchAnnouncements();
+    fetchEvents();
   }, []);
 
   const getAnnouncementUrl = (item) => {
@@ -172,7 +274,6 @@ function AnnouncementsAndActivities({
 
           {/* LEFT COLUMN: Latest Announcements */}
           <div className="lg:col-span-6 space-y-6">
-
             <div className="flex flex-wrap items-end justify-between gap-4">
               <div className="space-y-1">
                 <p className="text-xs font-bold uppercase tracking-[0.14em] text-heritage-700">
@@ -192,9 +293,7 @@ function AnnouncementsAndActivities({
               </Link>
             </div>
 
-            {/* Announcement Cards */}
             <div className="space-y-4">
-
               {loading ? (
                 <div className="rounded-2xl border border-gray-200 bg-white p-8 text-center">
                   <p className="text-sm text-ink-muted">
@@ -243,16 +342,12 @@ function AnnouncementsAndActivities({
                       }`}
                     >
                       <div className="flex items-start gap-3.5 sm:gap-4">
-
                         <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-heritage-50 text-heritage-700">
                           <Megaphone size={18} strokeWidth={2} />
                         </div>
 
                         <div className="min-w-0 flex-1 space-y-2.5">
-
-                          {/* Meta information */}
                           <div className="flex flex-wrap items-center gap-2 text-xs">
-
                             <span
                               className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-medium ${
                                 isImportant
@@ -282,7 +377,6 @@ function AnnouncementsAndActivities({
                             </span>
                           </div>
 
-                          {/* Title */}
                           <h3 className="font-heading text-base sm:text-lg font-bold text-heritage-900 leading-snug">
                             {item.slug ? (
                               <Link
@@ -296,14 +390,11 @@ function AnnouncementsAndActivities({
                             )}
                           </h3>
 
-                          {/* Summary */}
                           <p className="text-sm text-ink-muted leading-relaxed line-clamp-3">
                             {item.summary}
                           </p>
 
-                          {/* Share actions */}
                           <div className="pt-2 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs sm:text-sm font-medium text-gray-700">
-
                             <button
                               type="button"
                               onClick={() => handleCopyLink(item)}
@@ -365,7 +456,6 @@ function AnnouncementsAndActivities({
                               <Share2 size={15} />
                               <span>Share</span>
                             </button>
-
                           </div>
                         </div>
                       </div>
@@ -373,13 +463,11 @@ function AnnouncementsAndActivities({
                   );
                 })
               )}
-
             </div>
           </div>
 
-          {/* RIGHT COLUMN: Upcoming Activities */}
+          {/* RIGHT COLUMN: Upcoming Public Events */}
           <div className="lg:col-span-6 space-y-6">
-
             <div className="flex flex-wrap items-end justify-between gap-4">
               <div className="space-y-1">
                 <p className="text-xs font-bold uppercase tracking-[0.14em] text-heritage-700">
@@ -399,69 +487,206 @@ function AnnouncementsAndActivities({
               </Link>
             </div>
 
-            {/* Activity Cards */}
             <div className="space-y-4">
-              {activities.map((event) => (
-                <article
-                  key={event.id}
-                  className="rounded-2xl border border-gray-200/90 bg-white p-5 sm:p-6 shadow-2xs flex items-start gap-4 sm:gap-5"
-                >
-                  <div className="flex w-16 sm:w-18 shrink-0 flex-col items-center justify-center rounded-xl border border-heritage-200/70 bg-heritage-50/70 py-2.5 text-center">
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-heritage-700">
-                      {event.month}
-                    </span>
+              {eventsLoading ? (
+                <div className="rounded-2xl border border-gray-200 bg-white p-8 text-center">
+                  <p className="text-sm text-ink-muted">
+                    Loading upcoming events...
+                  </p>
+                </div>
+              ) : eventsError ? (
+                <div className="rounded-2xl border border-gray-200 bg-white p-8 text-center space-y-3">
+                  <p className="text-sm text-ink-muted">
+                    Unable to load upcoming events.
+                  </p>
 
-                    <span className="font-heading text-2xl sm:text-3xl font-bold leading-tight text-heritage-900">
-                      {event.day}
-                    </span>
+                  <button
+                    type="button"
+                    onClick={fetchEvents}
+                    className="text-sm font-semibold text-heritage-800 hover:underline cursor-pointer"
+                  >
+                    Try again
+                  </button>
+                </div>
+              ) : events.length === 0 ? (
+                <div className="rounded-2xl border border-gray-200 bg-white p-8 text-center">
+                  <Calendar
+                    size={24}
+                    className="mx-auto mb-3 text-heritage-700"
+                  />
 
-                    <span className="text-xs font-medium text-gray-500">
-                      {event.year}
-                    </span>
-                  </div>
+                  <p className="text-sm text-ink-muted">
+                    There are no upcoming public events at the moment.
+                  </p>
+                </div>
+              ) : (
+                events.map((event) => {
+                  const timezone =
+                    event.timezone || "Africa/Lagos";
 
-                  <div className="min-w-0 flex-1 space-y-2.5">
+                  const date = formatEventDate(
+                    event.startAt,
+                    timezone
+                  );
 
-                    <div className="flex flex-wrap items-center gap-2 text-xs">
-                      <span className="inline-flex items-center gap-1 rounded-full border border-heritage-200 bg-heritage-50 px-2.5 py-0.5 font-medium text-heritage-800">
-                        <AlertTriangle size={12} />
-                        <span>{event.statusLabel}</span>
-                      </span>
-                    </div>
+                  const endDate = event.endAt
+                    ? formatEventDate(event.endAt, timezone)
+                    : null;
 
-                    <h3 className="font-heading text-base sm:text-lg font-bold text-heritage-900 leading-snug">
-                      <Link
-                        to={event.slug}
-                        className="hover:text-heritage-700 transition-colors"
-                      >
-                        {event.title}
-                      </Link>
-                    </h3>
+                  const approvedResources = (
+                    event.resources || []
+                  ).filter(
+                    (resource) =>
+                      resource.status === "approved" &&
+                      resource.url
+                  );
 
-                    <div className="space-y-1.5 text-xs sm:text-sm text-gray-600">
-                      <div className="flex items-center gap-2">
-                        <Calendar
-                          size={15}
-                          className="shrink-0 text-gray-400"
-                        />
-                        <span>{event.dateTime}</span>
+                  const eventPath = event.slug
+                    ? `/events/${encodeURIComponent(event.slug)}`
+                    : eventsTo;
+
+                  return (
+                    <article
+                      key={event._id}
+                      className="rounded-2xl border border-gray-200/90 bg-white p-5 sm:p-6 shadow-2xs"
+                    >
+                      <div className="flex items-start gap-4 sm:gap-5">
+                        {/* Event date */}
+                        <div className="flex w-16 sm:w-18 shrink-0 flex-col items-center justify-center rounded-xl border border-heritage-200/70 bg-heritage-50/70 py-2.5 text-center">
+                          <span className="text-[11px] font-bold uppercase tracking-wider text-heritage-700">
+                            {date?.month || ""}
+                          </span>
+
+                          <span className="font-heading text-2xl sm:text-3xl font-bold leading-tight text-heritage-900">
+                            {date?.day || "--"}
+                          </span>
+
+                          <span className="text-xs font-medium text-gray-500">
+                            {date?.year || ""}
+                          </span>
+                        </div>
+
+                        {/* Event information */}
+                        <div className="min-w-0 flex-1 space-y-2.5">
+                          <div className="flex flex-wrap items-center gap-2 text-xs">
+                            <span className="inline-flex items-center gap-1 rounded-full border border-heritage-200 bg-heritage-50 px-2.5 py-0.5 font-medium text-heritage-800">
+                              <Calendar size={12} />
+                              Upcoming
+                            </span>
+
+                            <span className="rounded-full border border-gray-200 bg-gray-50 px-2.5 py-0.5 font-medium text-gray-600">
+                              {getEventFormatLabel(event.format)}
+                            </span>
+                          </div>
+
+                          <h3 className="font-heading text-base sm:text-lg font-bold text-heritage-900 leading-snug">
+                            <Link
+                              to={eventPath}
+                              className="hover:text-heritage-700 transition-colors"
+                            >
+                              {event.title}
+                            </Link>
+                          </h3>
+
+                          {(event.subtitle || event.description) && (
+                            <p className="text-sm text-ink-muted leading-relaxed line-clamp-2">
+                              {event.subtitle || event.description}
+                            </p>
+                          )}
+
+                          <div className="space-y-1.5 text-xs sm:text-sm text-gray-600">
+                            {date && (
+                              <div className="flex items-center gap-2">
+                                <Calendar
+                                  size={15}
+                                  className="shrink-0 text-gray-400"
+                                />
+
+                                <span>
+                                  {date.fullDate}
+                                </span>
+                              </div>
+                            )}
+
+                            {date && (
+                              <div className="flex items-center gap-2">
+                                <Clock
+                                  size={15}
+                                  className="shrink-0 text-gray-400"
+                                />
+
+                                <span>
+                                  {date.time}
+                                  {endDate
+                                    ? ` – ${endDate.time}`
+                                    : ""}{" "}
+                                  {timezone}
+                                </span>
+                              </div>
+                            )}
+
+                            <div className="flex items-start gap-2">
+                              <MapPin
+                                size={15}
+                                className="mt-0.5 shrink-0 text-gray-400"
+                              />
+
+                              <span>
+                                {getEventLocation(event)}
+                              </span>
+                            </div>
+                          </div>
+
+                          <Link
+                            to={eventPath}
+                            className="inline-flex items-center gap-1 pt-1 text-sm font-semibold text-heritage-800 hover:text-heritage-600"
+                          >
+                            View event details
+                            <ExternalLink size={14} />
+                          </Link>
+                        </div>
                       </div>
 
-                      <div className="flex items-start gap-2">
-                        <MapPin
-                          size={15}
-                          className="mt-0.5 shrink-0 text-gray-400"
-                        />
-                        <span>{event.location}</span>
-                      </div>
-                    </div>
+                      {/* Approved event resources */}
+                      {approvedResources.length > 0 && (
+                        <div className="mt-5 border-t border-gray-100 pt-4">
+                          <p className="mb-2 text-xs font-bold uppercase tracking-wider text-gray-500">
+                            Event resources
+                          </p>
 
-                  </div>
-                </article>
-              ))}
+                          <div className="space-y-2">
+                            {approvedResources.map((resource) => (
+                              <a
+                                key={resource._id}
+                                href={resource.url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="flex items-center gap-2 rounded-lg bg-heritage-50/70 px-3 py-2 text-sm text-heritage-900 transition-colors hover:bg-heritage-100"
+                              >
+                                <FileText
+                                  size={15}
+                                  className="shrink-0 text-heritage-700"
+                                />
+
+                                <span className="min-w-0 flex-1 truncate font-medium">
+                                  {resource.title || "View resource"}
+                                </span>
+
+                                <ExternalLink
+                                  size={14}
+                                  className="shrink-0 text-gray-500"
+                                />
+                              </a>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </article>
+                  );
+                })
+              )}
             </div>
           </div>
-
         </div>
       </Container>
     </section>

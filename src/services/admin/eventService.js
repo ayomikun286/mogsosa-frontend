@@ -580,3 +580,160 @@ export const deleteEventResource = async (eventId, resourceId) => {
 
   return data;
 };
+
+
+
+
+
+/* -------------------------------------------------------
+   EVENT REGISTRATION
+------------------------------------------------------- */
+
+/* REGISTER FOR EVENT */
+
+export const registerForEvent = async (eventId) => {
+  if (!eventId) {
+    throw new Error("Event ID is required.");
+  }
+
+  const response = await fetch(
+    `${BASE_URL}/${eventId}/register`,
+    {
+      method: "POST",
+      credentials: "include",
+      headers: {
+        "Content-Type": "application/json",
+      },
+    }
+  );
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.message || "Failed to register for event.");
+  }
+
+  return data;
+};
+
+
+/* CANCEL OWN REGISTRATION */
+
+export const cancelEventRegistration = async (eventId) => {
+  if (!eventId) {
+    throw new Error("Event ID is required.");
+  }
+
+  const response = await fetch(
+    `${BASE_URL}/${eventId}/register/cancel`,
+    {
+      method: "PATCH",
+      credentials: "include",
+      headers: {
+        "Content-Type": "application/json",
+      },
+    }
+  );
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.message || "Failed to cancel registration.");
+  }
+
+  return data;
+};
+
+
+/* GET OWN REGISTRATION */
+
+export const getMyEventRegistration = async (eventId) => {
+  if (!eventId) {
+    throw new Error("Event ID is required.");
+  }
+
+  const response = await fetch(
+    `${BASE_URL}/${eventId}/my-registration`,
+    {
+      method: "GET",
+      credentials: "include",
+      headers: {
+        "Content-Type": "application/json",
+      },
+    }
+  );
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.message || "Failed to fetch registration.");
+  }
+
+  return data;
+};
+
+
+/* GET EVENT ATTENDEE LIST */
+
+export const getEventRegistrations = async (
+  eventId,
+  params = {}
+) => {
+  if (!eventId) {
+    throw new Error("Event ID is required.");
+  }
+
+  const query = new URLSearchParams(params).toString();
+
+  const response = await fetch(
+    `${BASE_URL}/${eventId}/registrations${query ? `?${query}` : ""}`,
+    {
+      method: "GET",
+      credentials: "include",
+      headers: {
+        "Content-Type": "application/json",
+      },
+    }
+  );
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.message || "Failed to fetch event registrations.");
+  }
+
+  return data;
+};
+
+
+/* MARK ATTENDANCE */
+
+export const markEventAttendance = async (
+  eventId,
+  registrationId,
+  payload
+) => {
+  if (!eventId || !registrationId) {
+    throw new Error("Event ID and registration ID are required.");
+  }
+
+  const response = await fetch(
+    `${BASE_URL}/${eventId}/registrations/${registrationId}/attendance`,
+    {
+      method: "PATCH",
+      credentials: "include",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(payload),
+    }
+  );
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.message || "Failed to update attendance.");
+  }
+
+  return data;
+};

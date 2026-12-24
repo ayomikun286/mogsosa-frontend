@@ -59,12 +59,12 @@ const getInitialForm = (isYearSetLeader, assignedYearSetId) => ({
 
     ...(isYearSetLeader
         ? {
-              category: "class_set_updates",
-              audience: "class_set",
-              yearSetIds: assignedYearSetId
-                  ? [assignedYearSetId]
-                  : [],
-          }
+            category: "class_set_updates",
+            audience: "class_set",
+            yearSetIds: assignedYearSetId
+                ? [assignedYearSetId]
+                : [],
+        }
         : {}),
 });
 
@@ -93,17 +93,18 @@ function CreateAnnouncementModal({
 
     // Leaders can edit while their announcement is still with the PRO.
     // Keep the existing PRO/Executive editing permissions unchanged.
-    const canSubmitForReview =
-        isEditMode &&
-        (isYearSetLeader
-            ? [
-                  "draft",
-                  "pending_pro_review",
-                  "changes_requested",
-              ].includes(announcement?.status)
+    const canSubmit =
+        isEditMode && (isYearSetLeader ? [
+            "draft",
+            "pending_pro_review",
+            "changes_requested",
+            "published",
+        ].includes(announcement?.status)
             : ["draft", "changes_requested"].includes(
-                  announcement?.status
-              ));
+                announcement?.status
+            ));
+
+
 
     // Populate form when creating or editing.
     useEffect(() => {
@@ -279,9 +280,9 @@ function CreateAnnouncementModal({
 
             ...(isYearSetLeader
                 ? {
-                      publishToPublicPage: false,
-                      requiresExecutiveReview: false,
-                  }
+                    publishToPublicPage: false,
+                    requiresExecutiveReview: false,
+                }
                 : {}),
 
             action,
@@ -295,18 +296,26 @@ function CreateAnnouncementModal({
                 : await createAnnouncement(payload);
 
             showSuccess(
-                isEditMode
+                isYearSetLeader
                     ? action === "submit"
-                        ? "Announcement submitted"
-                        : "Changes saved"
-                    : action === "submit"
-                        ? "Announcement submitted"
-                        : "Draft saved",
+                        ? "Announcement published"
+                        : isEditMode
+                            ? "Changes saved"
+                            : "Draft saved"
+                    : isEditMode
+                        ? action === "submit"
+                            ? "Announcement submitted"
+                            : "Changes saved"
+                        : action === "submit"
+                            ? "Announcement submitted"
+                            : "Draft saved",
 
                 response.message ||
-                    (action === "submit"
-                        ? "Your announcement has been submitted successfully."
-                        : "Your announcement has been saved successfully.")
+                (action === "submit"
+                    ? isYearSetLeader
+                        ? "Your announcement has been published successfully."
+                        : "Your announcement has been submitted successfully."
+                    : "Your announcement has been saved successfully.")
             );
 
             onSuccess?.(response);
@@ -319,9 +328,9 @@ function CreateAnnouncementModal({
                         : "Save failed",
 
                 err.message ||
-                    (isEditMode
-                        ? "Unable to update announcement."
-                        : "Unable to create announcement.")
+                (isEditMode
+                    ? "Unable to update announcement."
+                    : "Unable to create announcement.")
             );
         } finally {
             setSavingAction(null);
@@ -337,8 +346,8 @@ function CreateAnnouncementModal({
 
                 yearSetIds: isSelected
                     ? current.yearSetIds.filter(
-                          (id) => id !== yearSetId
-                      )
+                        (id) => id !== yearSetId
+                    )
                     : [...current.yearSetIds, yearSetId],
             };
         });
@@ -397,8 +406,8 @@ function CreateAnnouncementModal({
                                 {isEditMode
                                     ? "Update the announcement details."
                                     : isYearSetLeader
-                                      ? "Share an update with your Class Set."
-                                      : "Share important updates with the MOGSOSA community."}
+                                        ? "Share an update with your Class Set."
+                                        : "Share important updates with the MOGSOSA community."}
                             </p>
                         </div>
                     </div>
@@ -552,9 +561,8 @@ function CreateAnnouncementModal({
                                 </p>
 
                                 <p className="mt-1 text-sm text-ink-muted">
-                                    Your announcement will be sent to your
-                                    assigned Class Set and submitted to the
-                                    PRO for review.
+                                    Your announcement will be published directly
+                                    to your assigned Class Set. No PRO review is required.
                                 </p>
                             </div>
                         ) : (
@@ -630,7 +638,7 @@ function CreateAnnouncementModal({
                                                     className="text-xs font-semibold text-heritage-900 transition hover:text-heritage-700"
                                                 >
                                                     {formState.yearSetIds.length ===
-                                                    yearSets.length
+                                                        yearSets.length
                                                         ? "Deselect All"
                                                         : "Select All"}
                                                 </button>
@@ -797,7 +805,7 @@ function CreateAnnouncementModal({
                             )}
 
                             {/* Submit */}
-                            {(!isEditMode || canSubmitForReview) && (
+                           {(!isEditMode || canSubmit) && (
                                 <button
                                     type="button"
                                     disabled={saving}
@@ -814,12 +822,12 @@ function CreateAnnouncementModal({
                                     )}
 
                                     {savingAction === "submit"
-                                        ? "Submitting..."
+                                        ? isYearSetLeader ? "Publishing..." : "Submitting..."
                                         : isYearSetLeader
-                                          ? "Submit to PRO"
-                                          : isEditMode
-                                            ? "Submit for Review"
-                                            : "Submit Announcement"}
+                                            ? "Publish Announcement"
+                                            : isEditMode
+                                                ? "Submit for Review"
+                                                : "Submit Announcement"}
                                 </button>
                             )}
                         </div>

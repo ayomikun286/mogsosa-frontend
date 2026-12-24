@@ -22,7 +22,7 @@ import {
     MoreHorizontal,
 } from "lucide-react";
 
-import CreateAnnouncementModal from "../../components/announcements/CreateAnnouncementModal";
+import CreateAnnouncementModal from "../../components/announcements/CreateAnnouncementModal.jsx";
 
 import {
     getProAnnouncements,
@@ -466,7 +466,7 @@ function AnnouncementsPage() {
                     </h1>
 
                     <p className="text-sm text-ink-muted sm:text-base">
-                        Manage association announcements and review Class Set submissions.
+                        Manage association announcements and Class Set updates.
                     </p>
                 </div>
 
