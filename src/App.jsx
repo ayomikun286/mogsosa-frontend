@@ -28,7 +28,7 @@ import Events from "./page/members/Events.jsx";
 import Documents from "./page/members/Documents.jsx";
 import EventDetails from "./page/members/EventDetails.jsx";
 import AccountSettings from "./page/members/AccountSettings.jsx";
-
+import BusinessHub from "./page/members/BusinessHub.jsx"
 
 
 
@@ -70,6 +70,11 @@ function App() {
                 <Route path="/reset-password" element={<ResetPassword />} />
                 <Route path="/dashboard-gateway" element={<DashboardGateway />} />
                 <Route path="/portal-gateway" element={<PortalGateway />} />
+
+
+
+
+
                 {/* ========================================
     PROTECTED MEMBER PORTAL
 ======================================== */}
@@ -86,7 +91,7 @@ function App() {
                         <Route path="events/:slug" element={<EventDetails />} />
                         <Route path="documents" element={<Documents />} />
                         <Route path="settings" element={<AccountSettings />} />
-                        {/* <Route path="documents" element={<Documents />} /> */}
+                        <Route path="business-hub" element={<BusinessHub />} />
                     </Route>
                 </Route>
 

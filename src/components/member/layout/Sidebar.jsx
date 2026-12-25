@@ -15,6 +15,7 @@ import {
   Settings,
   Repeat,
   X,
+  Store
 } from "lucide-react";
 
 import { useAuth } from "../../../context/AuthContext";
@@ -50,6 +51,11 @@ const MEMBERSHIP_NAV = [
     label: "Events",
     to: "/dashboard/member/events",
     icon: Calendar,
+  },
+  {
+    label: "Business Hub",
+    to: "/dashboard/member/business-hub",
+    icon: Store,
   },
   {
     label: "Documents",
@@ -136,10 +142,9 @@ function SidebarBody({
                   end={item.end}
                   onClick={onNavigate}
                   className={({ isActive }) =>
-                    `flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition-colors ${
-                      isActive
-                        ? "bg-[#f8f0ef] font-semibold text-heritage-800"
-                        : "font-medium text-heritage-950/85 hover:bg-ivory-50 hover:text-heritage-950"
+                    `flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition-colors ${isActive
+                      ? "bg-[#f8f0ef] font-semibold text-heritage-800"
+                      : "font-medium text-heritage-950/85 hover:bg-ivory-50 hover:text-heritage-950"
                     }`
                   }
                 >
@@ -217,7 +222,7 @@ function SidebarBody({
 function MemberSidebar({
   crestSrc = "/images/mogsosa-crest.png",
   mobileOpen = false,
-  onCloseMobile = () => {},
+  onCloseMobile = () => { },
 }) {
   const { user } = useAuth();
 
